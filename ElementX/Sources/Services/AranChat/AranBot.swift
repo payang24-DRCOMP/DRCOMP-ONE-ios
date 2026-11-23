@@ -194,6 +194,8 @@ struct AranBotBar: View {
             .buttonStyle(.plain)
             .padding(.top, 4)
             .padding(.bottom, 2)
+            // เครื่องมือช่างหน้างาน: อ่านฉลาก · เช็กอิน · สแกนแลน (AranFieldTools.swift)
+            AranFieldToolsRow()
         }
     }
 
