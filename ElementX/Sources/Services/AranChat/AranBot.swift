@@ -106,11 +106,34 @@ final class AranBotBarModel {
         Task { await load(server: server) }
     }
 
+    /// ห้องบอทที่เคยยืนยันแล้ว (จำในเครื่อง) — ปุ่มคุยสด/เมนูขึ้นทันที ไม่หายเมื่อเน็ตสะดุดหรือรายชื่อสมาชิกยังโหลดไม่เสร็จ
+    private static let knownKey = "aranchat_bot_rooms"
+    private static var known: Set<String> { Set(UserDefaults.standard.stringArray(forKey: knownKey) ?? []) }
+    private static func remember(_ roomID: String) {
+        var s = known
+        guard s.insert(roomID).inserted else { return }
+        UserDefaults.standard.set(Array(s.suffix(200)), forKey: knownKey)
+    }
+
+    private func isBotMember() async -> Bool {
+        for attempt in 0..<3 {
+            switch await roomProxy.getMember(userID: botUserID) {
+            case .success(let member): return member.membership == .join
+            case .failure: try? await Task.sleep(for: .seconds(attempt + 1))
+            }
+        }
+        return false
+    }
+
     private func load(server: String) async {
-        guard case let .success(member) = await roomProxy.getMember(userID: botUserID), member.membership == .join else { return }
-        // แถบเมนู/ปุ่มตอบด่วนเฉพาะแชทส่วนตัวกับบอท (สมาชิก 2 คน) — ห้องแจ้งเตือนกลุ่มมีแค่รายงาน
-        // (คำสั่งที่พิมพ์ในห้องกลุ่ม บอทลบออกแล้วตอบในแชทส่วนตัว — ฝั่ง server)
-        guard roomProxy.infoPublisher.value.joinedMembersCount <= 2 else { return }
+        let roomID = roomProxy.id
+        if !Self.known.contains(roomID) {
+            guard await isBotMember() else { return }
+            // แถบเมนู/ปุ่มตอบด่วนเฉพาะแชทส่วนตัวกับบอท (สมาชิก 2 คน) — ห้องแจ้งเตือนกลุ่มมีแค่รายงาน
+            // (คำสั่งที่พิมพ์ในห้องกลุ่ม บอทลบออกแล้วตอบในแชทส่วนตัว — ฝั่ง server)
+            guard roomProxy.infoPublisher.value.joinedMembersCount <= 2 else { return }
+            Self.remember(roomID)
+        }
         isBotRoom = true
         cancellable = roomProxy.timeline.timelineItemProvider.updatePublisher
             .receive(on: DispatchQueue.main)
