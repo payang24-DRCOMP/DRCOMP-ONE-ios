@@ -12,6 +12,9 @@ import MatrixRustSDK
 import SwiftUI
 import WysiwygComposer
 
+/// DRCOMP ONE: แถบพูดสั่งงานเหนือช่องพิมพ์ (ปิดไว้)
+private let aranShowDictate = false
+
 struct ComposerToolbar: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     
@@ -38,7 +41,8 @@ struct ComposerToolbar: View {
     var body: some View {
         VStack(spacing: 8) {
             // DRCOMP ONE: พูดสั่งงาน — ถอดเสียงไทยสด (Services/AranChat/AranVoiceDictate.swift)
-            if !context.composerFormattingEnabled {
+            //   ซ่อนไว้ 23 พ.ย. 2026: มีปุ่มไมค์ (ข้อความเสียง) + ปุ่มคุยสด ✨ แล้ว · เปิดคืน: ลบ `aranShowDictate &&`
+            if aranShowDictate && !context.composerFormattingEnabled {
                 AranVoiceDictateBar { spoken, sendNow in
                     let current = context.plainComposerText.string.trimmingCharacters(in: .whitespacesAndNewlines)
                     context.plainComposerText = NSAttributedString(string: current.isEmpty ? spoken : "\(current) \(spoken)")
