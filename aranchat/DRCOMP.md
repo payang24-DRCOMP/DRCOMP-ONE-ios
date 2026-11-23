@@ -47,7 +47,7 @@ TEAM=<Team ID> ./aranchat/build-device.sh        # ลง iPhone ที่ต่
 | | ไฟล์ |
 |---|---|
 | 🎙️ **พูดสั่งงาน** — ปุ่มเหนือช่องพิมพ์ ถอดเสียงไทยสดระหว่างพูด (OpenThai2.0-ASR-Streaming บน DGX) → ใส่ช่องพิมพ์ / ส่งเลย | `ElementX/Sources/Services/AranChat/AranVoiceDictate.swift` + hook ใน `ComposerToolbar.swift` (`AranVoiceDictateBar`) |
-| 🎧 **คุยสด** — ปุ่มข้าง "พูดสั่งงาน" เปิดหน้าคุยกับ DRCOMP AI ด้วยเสียง (AI ตอบเป็นเสียง F5-TTS-THAI บน DGX · พูดแทรกได้) | `ElementX/Sources/Services/AranChat/AranVoiceLive.swift` (sheet จาก `AranVoiceDictateBar`) |
+| 🎧 **คุยสด** — ไอคอน ✨ ข้างปุ่มไมค์ในช่องแชท เปิดหน้าคุยกับ DRCOMP AI ด้วยเสียง (AI ตอบเป็นเสียง F5-TTS-THAI บน DGX · พูดแทรกได้) | `ElementX/Sources/Services/AranChat/AranVoiceLive.swift` (`AranVoiceLiveButton` ใน `ComposerToolbar.swift` ข้าง `voiceMessageRecordingButton`) · ตอนนี้แสดงทุกห้อง — ถ้าอยากให้แสดงเฉพาะห้องที่มีบอท ต้องส่งข้อมูลห้องเข้า ComposerToolbar |
 | ถอดไฟล์เสียงเป็นข้อความ (ปุ่มใต้ข้อความเสียง) | ของเดิม `AranTranscribeView.swift` → server: `drcomp-chat/bot/voice.mjs handleAsr` (มีแล้ว 22 พ.ย.) |
 
 โปรโตคอลพูดสั่งงาน (ชุดเดียวกับเว็บ/Windows/Android): ดูหัวไฟล์ `drcomp-chat/bot/voice.mjs`

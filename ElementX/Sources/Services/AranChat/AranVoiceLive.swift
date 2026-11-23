@@ -204,7 +204,25 @@ final class AranVoiceLiveSession {
     }
 }
 
-/// หน้าต่างคุยสด (เปิดจากปุ่ม "🎧 คุยสด" ใน AranVoiceDictateBar)
+/// ปุ่มไอคอน AI (ประกายดาว ไล่สีน้ำเงิน→ม่วง) ข้างปุ่มไมค์ในช่องแชท → เปิดหน้าคุยสด
+struct AranVoiceLiveButton: View {
+    @State private var show = false
+
+    var body: some View {
+        Button { show = true } label: {
+            Image(systemName: "sparkles")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(LinearGradient(colors: [Color(red: 0.078, green: 0.278, blue: 0.902), Color(red: 0.486, green: 0.227, blue: 0.929)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
+        }
+        .accessibilityLabel("คุยสดกับ DRCOMP AI ด้วยเสียง")
+        .sheet(isPresented: $show) { AranVoiceLiveView() }
+    }
+}
+
+/// หน้าต่างคุยสด (เปิดจาก AranVoiceLiveButton ข้างปุ่มไมค์)
 struct AranVoiceLiveView: View {
     @State private var live = AranVoiceLiveSession()
     @Environment(\.dismiss) private var dismiss
@@ -213,7 +231,7 @@ struct AranVoiceLiveView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
                 Circle().stroke(ring, lineWidth: 4).frame(width: 56, height: 56)
-                    .overlay(Text("AI").font(.compound.headingSMSemibold).foregroundStyle(ring))
+                    .overlay(Image(systemName: "sparkles").font(.system(size: 24, weight: .semibold)).foregroundStyle(ring))
                 VStack(alignment: .leading) {
                     Text("คุยสดกับ DRCOMP AI").font(.compound.bodyLGSemibold)
                     Text(status).font(.compound.bodySM).foregroundStyle(.compound.textSecondary)

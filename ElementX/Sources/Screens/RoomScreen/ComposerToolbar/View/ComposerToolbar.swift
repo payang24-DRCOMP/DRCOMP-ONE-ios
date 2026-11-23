@@ -126,6 +126,11 @@ struct ComposerToolbar: View {
                     sendButton
                         .scaledPadding(.vertical, trailingButtonVerticalPadding, relativeTo: .compound.headingLG)
                 } else {
+                    // DRCOMP ONE: คุยสดกับ DRCOMP AI ด้วยเสียง — ไอคอนข้างปุ่มไมค์ (Services/AranChat/AranVoiceLive.swift)
+                    if !context.viewState.isVoiceMessageModeActivated {
+                        AranVoiceLiveButton()
+                            .scaledPadding(.vertical, trailingButtonVerticalPadding, relativeTo: .compound.headingLG)
+                    }
                     voiceMessageRecordingButton(mode: context.viewState.isVoiceMessageModeActivated ? .recording : .idle)
                         .scaledPadding(.vertical, trailingButtonVerticalPadding, relativeTo: .compound.headingLG)
                 }
