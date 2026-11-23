@@ -47,6 +47,7 @@ TEAM=<Team ID> ./aranchat/build-device.sh        # ลง iPhone ที่ต่
 | | ไฟล์ |
 |---|---|
 | 🎙️ **พูดสั่งงาน** — ปุ่มเหนือช่องพิมพ์ ถอดเสียงไทยสดระหว่างพูด (OpenThai2.0-ASR-Streaming บน DGX) → ใส่ช่องพิมพ์ / ส่งเลย | `ElementX/Sources/Services/AranChat/AranVoiceDictate.swift` + hook ใน `ComposerToolbar.swift` (`AranVoiceDictateBar`) |
+| 🎧 **คุยสด** — ปุ่มข้าง "พูดสั่งงาน" เปิดหน้าคุยกับ DRCOMP AI ด้วยเสียง (AI ตอบเป็นเสียง F5-TTS-THAI บน DGX · พูดแทรกได้) | `ElementX/Sources/Services/AranChat/AranVoiceLive.swift` (sheet จาก `AranVoiceDictateBar`) |
 | ถอดไฟล์เสียงเป็นข้อความ (ปุ่มใต้ข้อความเสียง) | ของเดิม `AranTranscribeView.swift` → server: `drcomp-chat/bot/voice.mjs handleAsr` (มีแล้ว 22 พ.ย.) |
 
 โปรโตคอลพูดสั่งงาน (ชุดเดียวกับเว็บ/Windows/Android): ดูหัวไฟล์ `drcomp-chat/bot/voice.mjs`
@@ -71,4 +72,4 @@ python3 -I <drcomp-chat>/scripts/element-call-thai.py <โฟลเดอร์ 
 python3 aranchat/apply-drcomp.py      # เปลี่ยนแบรนด์ซ้ำ (รันซ้ำได้) — ตรวจ git diff ก่อน commit
 SHARP_PATH=<…/node_modules/sharp> node aranchat/make-brand.mjs <element-x-android/aranchat/icon.png>   # ไอคอน/โลโก้
 ```
-ไฟล์ DRCOMP เพิ่มเอง (ต้องเก็บไว้เมื่อคัดลอกทับ): `aranchat/DRCOMP.md`, `aranchat/apply-drcomp.py`, `AranVoiceDictate.swift`, hook ใน `ComposerToolbar.swift`
+ไฟล์ DRCOMP เพิ่มเอง (ต้องเก็บไว้เมื่อคัดลอกทับ): `aranchat/DRCOMP.md`, `aranchat/apply-drcomp.py`, `AranVoiceDictate.swift`, `AranVoiceLive.swift`, hook ใน `ComposerToolbar.swift`

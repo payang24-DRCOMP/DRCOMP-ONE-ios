@@ -189,6 +189,7 @@ final class AranVoiceDictation {
 /// แถบ "พูดสั่งงาน" เหนือช่องพิมพ์ (ComposerToolbar) — ปุ่มเล็กด้านขวา · ระหว่างพูดขยายเป็นกล่องข้อความสด
 struct AranVoiceDictateBar: View {
     @State private var dictation = AranVoiceDictation()
+    @State private var showLive = false
     /// ใส่ข้อความลงช่องพิมพ์ · send = true คือผู้ใช้กด "ส่งเลย"
     let onResult: (String, Bool) -> Void
 
@@ -229,16 +230,24 @@ struct AranVoiceDictateBar: View {
                 .background(Color.compound.bgSubtleSecondary, in: RoundedRectangle(cornerRadius: 12))
             }
             if dictation.phase == .idle {
-                Button {
-                    dictation.start()
-                } label: {
-                    Text("🎙️ พูดสั่งงาน")
-                        .font(.compound.bodySMSemibold)
-                        .foregroundStyle(.compound.textActionAccent)
+                HStack(spacing: 16) {
+                    // คุยสดกับ DRCOMP AI ด้วยเสียง (AranVoiceLive.swift)
+                    Button { showLive = true } label: {
+                        Text("🎧 คุยสด").font(.compound.bodySMSemibold).foregroundStyle(.compound.textActionAccent)
+                    }
+                    .accessibilityHint("คุยกับ DRCOMP AI ด้วยเสียง AI ตอบเป็นเสียง")
+                    Button {
+                        dictation.start()
+                    } label: {
+                        Text("🎙️ พูดสั่งงาน")
+                            .font(.compound.bodySMSemibold)
+                            .foregroundStyle(.compound.textActionAccent)
+                    }
+                    .accessibilityHint("พูดภาษาไทย ข้อความขึ้นระหว่างพูด")
                 }
-                .accessibilityHint("พูดภาษาไทย ข้อความขึ้นระหว่างพูด")
             }
         }
+        .sheet(isPresented: $showLive) { AranVoiceLiveView() }
         .onAppear { dictation.onResult = onResult }
         .onDisappear { dictation.stop(.cancel) }
     }
