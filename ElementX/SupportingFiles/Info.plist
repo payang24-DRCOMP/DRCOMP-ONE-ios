@@ -57,17 +57,19 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>To take pictures or videos and send them as a message $(APP_DISPLAY_NAME) needs access to the camera.</string>
+	<string>DRCOMP ONE ใช้กล้องเพื่อถ่ายรูปและวิดีโอส่งในแชท วิดีโอคอล สแกน QR และถ่ายฉลากสินค้าหรือรูปหน้างาน</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Face ID is used to access your app.</string>
+	<string>DRCOMP ONE ใช้ Face ID เพื่อปลดล็อกแอป</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>DRCOMP ONE สแกนวงแลนหน้างานเพื่อหากล้องวงจรปิด NVR และเครื่องพิมพ์ เมื่อคุณกดปุ่มสแกนแลน</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>To share your live location, $(APP_DISPLAY_NAME) needs location access when the app is in the background.</string>
+	<string>DRCOMP ONE ใช้ตำแหน่งขณะแอปอยู่เบื้องหลัง เฉพาะเมื่อคุณเปิดแชร์ตำแหน่งแบบเรียลไทม์ในแชท</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Grant location access so that $(APP_DISPLAY_NAME) can share your location.</string>
+	<string>DRCOMP ONE ใช้ตำแหน่งเพื่อลงเวลาเข้า-ออกงานและเช็กอินหน้างาน รวมถึงแชร์ตำแหน่งในแชท</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>To record and send messages with audio, $(APP_DISPLAY_NAME) needs to access the microphone.</string>
+	<string>DRCOMP ONE ใช้ไมโครโฟนเพื่อโทร ส่งข้อความเสียง พูดสั่งงาน และคุยสดกับ DRCOMP AI</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>This lets you save images and videos to your photo library.</string>
+	<string>DRCOMP ONE ขอสิทธิ์บันทึกรูปและวิดีโอจากแชทลงในคลังรูปภาพของคุณ</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>INSendMessageIntent</string>

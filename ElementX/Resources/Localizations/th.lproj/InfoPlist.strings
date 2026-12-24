@@ -1,6 +1,8 @@
-"NSCameraUsageDescription" = "To take pictures or videos and send them as a message Element X needs access to the camera.";
-"NSFaceIDUsageDescription" = "Face ID is used to protect access to your account.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "To share your location live in chats, location access is needed when the app is in the background.";
-"NSLocationWhenInUseUsageDescription" = "This lets you send your current location or nearby places in chats.";
-"NSMicrophoneUsageDescription" = "To record and send messages with audio, Element X needs to access the microphone.";
-"NSPhotoLibraryUsageDescription" = "This lets you save images and videos to your photo library.";
+"NSCameraUsageDescription" = "DRCOMP ONE ใช้กล้องเพื่อถ่ายรูปและวิดีโอส่งในแชท วิดีโอคอล สแกน QR และถ่ายฉลากสินค้าหรือรูปหน้างาน";
+"NSFaceIDUsageDescription" = "DRCOMP ONE ใช้ Face ID เพื่อปลดล็อกแอป";
+"NSLocalNetworkUsageDescription" = "DRCOMP ONE สแกนวงแลนหน้างานเพื่อหากล้องวงจรปิด NVR และเครื่องพิมพ์ เมื่อคุณกดปุ่มสแกนแลน";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "DRCOMP ONE ใช้ตำแหน่งขณะแอปอยู่เบื้องหลัง เฉพาะเมื่อคุณเปิดแชร์ตำแหน่งแบบเรียลไทม์ในแชท";
+"NSLocationWhenInUseUsageDescription" = "DRCOMP ONE ใช้ตำแหน่งเพื่อลงเวลาเข้า-ออกงานและเช็กอินหน้างาน รวมถึงแชร์ตำแหน่งในแชท";
+"NSMicrophoneUsageDescription" = "DRCOMP ONE ใช้ไมโครโฟนเพื่อโทร ส่งข้อความเสียง พูดสั่งงาน และคุยสดกับ DRCOMP AI";
+"NSPhotoLibraryAddUsageDescription" = "DRCOMP ONE ขอสิทธิ์บันทึกรูปและวิดีโอจากแชทลงในคลังรูปภาพของคุณ";
+"NSPhotoLibraryUsageDescription" = "DRCOMP ONE ขอสิทธิ์บันทึกรูปและวิดีโอจากแชทลงในคลังรูปภาพของคุณ";

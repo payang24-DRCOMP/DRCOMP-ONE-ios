@@ -41,6 +41,9 @@ TEAM=<Team ID> ./aranchat/build-device.sh        # ลง iPhone ที่ต่
    ```
    แล้ว `docker compose restart sygnal` (ตัว `.ios.dev` ใช้ `platform: sandbox`)
 4. ลิงก์ชวน `https://app.drcomp.co.th/i/<รหัส>` เปิดแอปตรง (Universal Link): แก้ `web/app/apple-app-site-association` ใส่ `<TeamID>.th.co.drcomp.chat`
+   - ฝั่งแอปตั้ง `applinks:app.drcomp.co.th` แล้ว (24 ธ.ค. 2026) · ฝั่งเซิร์ฟเวอร์ต้องเสิร์ฟไฟล์ที่ `/.well-known/apple-app-site-association` เป็น JSON ด้วย (ตอนนี้ตอบหน้าเว็บ HTML)
+   - ยังไม่มีโค้ดรับลิงก์ `/i/<รหัส>` ใน `AppRoutes.swift` → ต้องเพิ่มก่อน ไม่งั้นลิงก์เปิดแอปแต่ไม่พาไปหน้าชวน
+   - ข้อความขอสิทธิ์: แก้ทั้ง `target.yml` และ `Localizations/{th,en}.lproj/InfoPlist.strings` (ไฟล์ภาษาทับค่าใน Info.plist) · รัน `i18n-th.py` แล้วไฟล์ th จะกลับเป็นอังกฤษ ต้อง `git checkout` คืน
 
 ## ฟีเจอร์ DRCOMP ที่เพิ่มในชุดนี้
 

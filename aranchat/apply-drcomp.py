@@ -21,8 +21,8 @@ SUBS = [
     ("https://matrix.arankub.com", "https://app.drcomp.co.th"),
     ("https://chat.arankub.com/api/keyvault", "https://app.drcomp.co.th/api/keyvault"),
     ("https://chat.arankub.com/branding/icon-512.png", "https://app.drcomp.co.th/drcomp/icon-512.png"),
-    ("https://arankub.com/terms", "https://drcomp.co.th"),
-    ("https://arankub.com/privacy", "https://drcomp.co.th"),
+    ("https://arankub.com/terms", "https://drcomp.co.th/terms"),
+    ("https://arankub.com/privacy", "https://drcomp.co.th/privacy-policy"),
     ('"https://arankub.com"', '"https://drcomp.co.th"'),
     ('"https://chat.\\(', '"https://app.\\('),          # API ร้าน: Android/เว็บใช้ app.<server>
     ("@aranchat:", "@drcomp-ai:"),

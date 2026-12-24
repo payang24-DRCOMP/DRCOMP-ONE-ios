@@ -1,6 +1,8 @@
-"NSCameraUsageDescription" = "To take pictures or videos and send them as a message Element X needs access to the camera.";
-"NSFaceIDUsageDescription" = "Face ID is used to protect access to your account.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "To share your location live in chats, location access is needed when the app is in the background.";
-"NSLocationWhenInUseUsageDescription" = "This lets you send your current location or nearby places in chats.";
-"NSMicrophoneUsageDescription" = "To record and send messages with audio, Element X needs to access the microphone.";
-"NSPhotoLibraryUsageDescription" = "This lets you save images and videos to your photo library.";
+"NSCameraUsageDescription" = "DRCOMP ONE uses the camera to take photos and videos for chats, make video calls, scan QR codes, and photograph product labels or job sites.";
+"NSFaceIDUsageDescription" = "DRCOMP ONE uses Face ID to unlock the app.";
+"NSLocalNetworkUsageDescription" = "DRCOMP ONE scans the on-site network for CCTV cameras, NVRs and printers when you tap the LAN scan button.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "DRCOMP ONE uses your location in the background only while you are sharing your live location in a chat.";
+"NSLocationWhenInUseUsageDescription" = "DRCOMP ONE uses your location to clock in and out, check in at job sites, and share your location in chats.";
+"NSMicrophoneUsageDescription" = "DRCOMP ONE uses the microphone for calls, voice messages, voice dictation, and live conversations with DRCOMP AI.";
+"NSPhotoLibraryAddUsageDescription" = "DRCOMP ONE saves images and videos from chats to your photo library.";
+"NSPhotoLibraryUsageDescription" = "DRCOMP ONE saves images and videos from chats to your photo library.";

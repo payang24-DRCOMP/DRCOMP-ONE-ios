@@ -86,13 +86,13 @@ targets:
           INSendMessageIntent,
           INStartCallIntent,
         ]
-        NSCameraUsageDescription: To take pictures or videos and send them as a message $(APP_DISPLAY_NAME) needs access to the camera.
-        NSMicrophoneUsageDescription: To record and send messages with audio, $(APP_DISPLAY_NAME) needs to access the microphone.
-        NSPhotoLibraryAddUsageDescription: This lets you save images and videos to your photo library.
-        NSLocationWhenInUseUsageDescription: ใช้ตำแหน่งเพื่อเช็กอินหน้างาน (ปุ่ม 📍) และแชร์ตำแหน่ง
-        NSLocationAlwaysAndWhenInUseUsageDescription: To share your live location, $(APP_DISPLAY_NAME) needs location access when the app is in the background.
-        NSFaceIDUsageDescription: Face ID is used to access your app.
-        NSLocalNetworkUsageDescription: DRCOMP ONE สแกนวงแลนหน้างานเพื่อหากล้องวงจรปิด NVR และเครื่องพิมพ์ (ปุ่ม 📡 สแกนแลน)
+        NSCameraUsageDescription: DRCOMP ONE ใช้กล้องเพื่อถ่ายรูปและวิดีโอส่งในแชท วิดีโอคอล สแกน QR และถ่ายฉลากสินค้าหรือรูปหน้างาน
+        NSMicrophoneUsageDescription: DRCOMP ONE ใช้ไมโครโฟนเพื่อโทร ส่งข้อความเสียง พูดสั่งงาน และคุยสดกับ DRCOMP AI
+        NSPhotoLibraryAddUsageDescription: DRCOMP ONE ขอสิทธิ์บันทึกรูปและวิดีโอจากแชทลงในคลังรูปภาพของคุณ
+        NSLocationWhenInUseUsageDescription: DRCOMP ONE ใช้ตำแหน่งเพื่อลงเวลาเข้า-ออกงานและเช็กอินหน้างาน รวมถึงแชร์ตำแหน่งในแชท
+        NSLocationAlwaysAndWhenInUseUsageDescription: DRCOMP ONE ใช้ตำแหน่งขณะแอปอยู่เบื้องหลัง เฉพาะเมื่อคุณเปิดแชร์ตำแหน่งแบบเรียลไทม์ในแชท
+        NSFaceIDUsageDescription: DRCOMP ONE ใช้ Face ID เพื่อปลดล็อกแอป
+        NSLocalNetworkUsageDescription: DRCOMP ONE สแกนวงแลนหน้างานเพื่อหากล้องวงจรปิด NVR และเครื่องพิมพ์ เมื่อคุณกดปุ่มสแกนแลน
         UIBackgroundModes: [
           audio,
           fetch,
@@ -123,14 +123,7 @@ targets:
       properties:
         aps-environment: development
         com.apple.developer.associated-domains:
-        - applinks:element.io
-        - applinks:app.element.io
-        - applinks:staging.element.io
-        - applinks:develop.element.io
-        - applinks:mobile.element.io
-        - applinks:matrix.to
-        # - applinks:localhost?mode=developer # developer mode only works with https (but self-signed is fine).
-        - webcredentials:*.element.io
+        - applinks:app.drcomp.co.th
         com.apple.developer.usernotifications.communication: true
         com.apple.security.app-sandbox: true
         com.apple.security.application-groups:
