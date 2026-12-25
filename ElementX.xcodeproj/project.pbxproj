@@ -1088,6 +1088,7 @@
 		A076E0A9338FD2D950C3C4A1 /* ChatsSpaceFiltersScreenViewModelProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = E63072981793CCA84EE12798 /* ChatsSpaceFiltersScreenViewModelProtocol.swift */; };
 		A0861B727B273B5B3DD7FBF6 /* KnockRequestsListScreenViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D09227E671DB30795C43FFFD /* KnockRequestsListScreenViewModel.swift */; };
 		A0868BDE84D2140A885BE3C9 /* EncryptionResetScreenViewModelProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E8562F4D7DE073BC32902AB /* EncryptionResetScreenViewModelProtocol.swift */; };
+		A098E025690503C847260DE5 /* AranShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B384040C0A8254A669008FE8 /* AranShortcuts.swift */; };
 		A0D7E5BD0298A97DCBDCE40B /* Sentry-Static in Frameworks */ = {isa = PBXBuildFile; productRef = 977F817416B724CEA240069A /* Sentry-Static */; };
 		A10D6CCDE2010C09EEA1A593 /* HomeScreenRoomList.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7661EFFCAA307A97D71132A /* HomeScreenRoomList.swift */; };
 		A14A9419105A1CD42F0511C4 /* UserIndicatorModalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E43005941B3A2C9671E23C85 /* UserIndicatorModalView.swift */; };
@@ -2977,6 +2978,7 @@
 		B35297BA5FF73D83D8C72A2A /* TimelineItemsSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineItemsSelectionTests.swift; sourceTree = "<group>"; };
 		B3561843E139EA7CDAED0933 /* ClientFactoryHook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientFactoryHook.swift; sourceTree = "<group>"; };
 		B383DCD3DCB19E00FD478A5F /* ConfirmationDialog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmationDialog.swift; sourceTree = "<group>"; };
+		B384040C0A8254A669008FE8 /* AranShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AranShortcuts.swift; sourceTree = "<group>"; };
 		B3BAEE879D97E2C791A49494 /* AranFieldTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AranFieldTools.swift; sourceTree = "<group>"; };
 		B3EFE3592C32F9FA0E79B166 /* NSAttributedString.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSAttributedString.swift; sourceTree = "<group>"; };
 		B4005D82E9D27BAF006A8FE1 /* AppLockScreenViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockScreenViewModel.swift; sourceTree = "<group>"; };
@@ -5133,6 +5135,7 @@
 				BABECE1E26FA0038AF1B0482 /* AranCard.swift */,
 				B3BAEE879D97E2C791A49494 /* AranFieldTools.swift */,
 				4D9B8B971DA784149BC309A0 /* AranKeyvault.swift */,
+				B384040C0A8254A669008FE8 /* AranShortcuts.swift */,
 				74D65DEFB165459D18E81C58 /* AranStickers.swift */,
 				A91C928D9053FD87B1C0A513 /* AranVoiceDictate.swift */,
 				60D35FC9634D8ED999CFEC05 /* AranVoiceLive.swift */,
@@ -9035,6 +9038,7 @@
 				519B7A6A5BF12ABF9CEE0DA9 /* AranFriendsScreen.swift in Sources */,
 				1E9A2AB607F76030B87916A8 /* AranKeyvault.swift in Sources */,
 				CFA5856F6337A36C90CB8286 /* AranMyQRSheet.swift in Sources */,
+				A098E025690503C847260DE5 /* AranShortcuts.swift in Sources */,
 				C0465E552069C8528DA9010C /* AranStickers.swift in Sources */,
 				E4A8CB748C5CC56E24FDAC2B /* AranTranscribeView.swift in Sources */,
 				745C450A1CAB3EB13AB030AC /* AranVoiceDictate.swift in Sources */,

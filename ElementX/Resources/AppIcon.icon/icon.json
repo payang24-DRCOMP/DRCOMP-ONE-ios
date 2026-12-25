@@ -1,27 +1,29 @@
 {
-  "fill" : "automatic",
-  "groups" : [
+  "fill": {
+    "solid": "srgb:0.07843,0.27843,0.90196,1.00000"
+  },
+  "groups": [
     {
-      "layers" : [
+      "layers": [
         {
-          "glass" : false,
-          "image-name" : "AppIcon.png",
-          "name" : "AppIcon"
+          "glass": false,
+          "image-name": "AppIcon.png",
+          "name": "AppIcon"
         }
       ],
-      "name" : "Background",
-      "shadow" : {
-        "kind" : "none",
-        "opacity" : 0.5
+      "name": "Logo",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
       },
-      "specular" : false,
-      "translucency" : {
-        "enabled" : false,
-        "value" : 0.5
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
       }
     }
   ],
-  "supported-platforms" : {
-    "squares" : "shared"
+  "supported-platforms": {
+    "squares": "shared"
   }
 }

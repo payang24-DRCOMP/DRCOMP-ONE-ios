@@ -82,7 +82,7 @@ private struct AuthenticationBrandLogoModifier: ViewModifier {
         } else {
             // AranChat: ไอคอนมีกรอบมุมโค้งในตัว — ไม่ต้องใส่การ์ดกระจกของ Element ซ้อนอีกชั้น
             content
-                .shadow(color: .black.opacity(0.25), radius: 16 * scale, y: 8 * scale)
+                .shadow(color: .black.opacity(0.12), radius: 12 * scale, y: 6 * scale)
         }
     }
     

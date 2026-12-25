@@ -1,6 +1,6 @@
 //
-// AranChat — บอทแจ้งเตือน: คำสั่ง / · เมนูเหนือช่องพิมพ์ · ปุ่มตอบด่วน · มินิแอป — เทียบ Android aranchat/AranBot.kt
-//   รายการคำสั่ง/เมนู: GET https://chat.<เซิร์ฟเวอร์>/api/notify/bot (สาธารณะ ไม่มีข้อมูลส่วนบุคคล)
+// AranChat — บอทแจ้งเตือน: ปุ่มเมนูลัดและปุ่มตอบด่วนเหนือช่องพิมพ์ — เทียบ Android aranchat/AranBot.kt
+//   เมนูแบบข้อความจาก /api/notify/bot ไม่นำมาแสดงบน iOS แล้ว (บางคำสั่งบอทไม่รับ) — ดู AranShortcuts.swift
 //   ใช้เฉพาะห้องที่บอท @drcomp-ai:<เซิร์ฟเวอร์> เป็นสมาชิก (ห้องเหล่านี้ไม่เข้ารหัส บอทจึงอ่านคำสั่งได้)
 //   คำสั่ง /lab 0012345: Element X iOS ตีความเองแค่ /join กับ /me → ที่เหลือส่งเป็นข้อความธรรมดาอยู่แล้ว
 //
@@ -13,52 +13,18 @@ import Foundation
 import MatrixRustSDK
 import SwiftUI
 
-nonisolated struct AranBotMenuItem: Hashable {
-    let label: String
-    let type: String // text | link | app
-    let text: String?
-    let url: URL?
-    let prefill: Bool
-}
-
 nonisolated struct AranQuickReply: Hashable {
     let label: String
     let text: String
     let prefill: Bool
 }
 
-/// client ของ session ปัจจุบัน (ตั้งจาก ClientProxy.init) — ใช้ขอ OpenID token ให้มินิแอป
+/// client ของ session ปัจจุบัน (ตั้งจาก ClientProxy.init) — ใช้ขอ OpenID token และส่งข้อความหาบอท
 nonisolated enum AranSession {
     nonisolated(unsafe) static var client: ClientProtocol?
 }
 
 nonisolated enum AranBotAPI {
-    nonisolated(unsafe) private static var cache: (menu: [AranBotMenuItem], at: Date)?
-
-    /// เมนูบอท (แคช 60 วินาที · โหลดไม่ได้ใช้ของเดิม)
-    static func menu(serverName: String) async -> [AranBotMenuItem] {
-        if let cache, Date().timeIntervalSince(cache.at) < 60 { return cache.menu }
-        guard let url = URL(string: "https://app.\(serverName)/api/notify/bot") else { return [] }
-        do {
-            let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 8))
-            guard (response as? HTTPURLResponse)?.statusCode == 200,
-                  let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw URLError(.badServerResponse) }
-            let menu = ((json["menu"] as? [[String: Any]]) ?? []).prefix(8).compactMap { m -> AranBotMenuItem? in
-                let label = String((m["label"] as? String ?? "").prefix(24))
-                guard !label.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
-                let type = ["link", "app"].contains(m["type"] as? String) ? m["type"] as! String : "text"
-                let url = (m["url"] as? String).flatMap(URL.init(string:)).flatMap { ["https", "http"].contains($0.scheme) ? $0 : nil }
-                return AranBotMenuItem(label: label, type: type, text: (m["text"] as? String).flatMap { $0.isEmpty ? nil : $0 },
-                                       url: url, prefill: m["prefill"] as? Bool ?? false)
-            }
-            cache = (menu, Date())
-            return menu
-        } catch {
-            MXLog.warning("AranBot: load menu failed: \(error)")
-            return cache?.menu ?? []
-        }
-    }
-
     /// ปุ่มตอบด่วนจาก JSON ของข้อความ (content["com.arankub.quick_replies"])
     static func quickReplies(eventJSON: String?) -> [AranQuickReply] {
         guard let data = eventJSON?.data(using: .utf8),
@@ -90,7 +56,6 @@ nonisolated enum AranBotAPI {
 @MainActor @Observable
 final class AranBotBarModel {
     private(set) var isBotRoom = false
-    private(set) var menu: [AranBotMenuItem] = []
     private(set) var quickReplies: [AranQuickReply] = []
 
     @ObservationIgnored private let roomProxy: JoinedRoomProxyProtocol
@@ -103,7 +68,7 @@ final class AranBotBarModel {
         self.prefill = prefill
         let server = roomProxy.ownUserID.split(separator: ":", maxSplits: 1).last.map(String.init) ?? ""
         botUserID = "@drcomp-ai:\(server)"
-        Task { await load(server: server) }
+        Task { await load() }
     }
 
     /// ห้องบอทที่เคยยืนยันแล้ว (จำในเครื่อง) — ปุ่มคุยสด/เมนูขึ้นทันที ไม่หายเมื่อเน็ตสะดุดหรือรายชื่อสมาชิกยังโหลดไม่เสร็จ
@@ -125,7 +90,7 @@ final class AranBotBarModel {
         return false
     }
 
-    private func load(server: String) async {
+    private func load() async {
         let roomID = roomProxy.id
         if !Self.known.contains(roomID) {
             guard await isBotMember() else { return }
@@ -139,7 +104,6 @@ final class AranBotBarModel {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] items, _ in self?.updateQuickReplies(items) }
         updateQuickReplies(roomProxy.timeline.timelineItemProvider.itemProxies)
-        menu = await AranBotAPI.menu(serverName: server)
     }
 
     /// ปุ่มตอบด่วนแสดงเฉพาะเมื่อข้อความล่าสุดในห้องมาจากบอท
@@ -170,45 +134,26 @@ final class AranBotBarModel {
             }
         }
     }
-
-    func open(_ item: AranBotMenuItem, openURL: OpenURLAction) {
-        switch item.type {
-        case "link":
-            if let url = item.url { openURL(url) }
-        case "app":
-            guard let url = item.url else { return }
-            Task {
-                do {
-                    openURL(try await AranBotAPI.miniAppURL(url))
-                } catch {
-                    MXLog.warning("AranBot: open mini app failed: \(error)")
-                }
-            }
-        default:
-            run(text: item.text, prefill: item.prefill)
-        }
-    }
 }
 
-/// แถบเหนือช่องพิมพ์ในห้องบอท: แถวเดียวเลื่อนซ้าย-ขวา — ปุ่มตอบด่วน (ขอบม่วง จากข้อความล่าสุดของบอท) ตามด้วยเมนูบอท (พื้นเทา)
-/// แถวเดียวเพื่อไม่ให้กินที่/บังข้อความล่างสุด (เดิมเป็นตาราง + ปุ่มเปิด/ปิดเมนู)
+/// แถบเหนือช่องพิมพ์ในห้องบอท: ปุ่มเมนูลัด + ปุ่มตอบด่วนจากข้อความล่าสุดของบอท (แถวเดียวเลื่อนซ้าย-ขวา)
 struct AranBotBar: View {
     @Bindable var model: AranBotBarModel
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        if model.isBotRoom, !(model.quickReplies.isEmpty && model.menu.isEmpty) {
+        if model.isBotRoom {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    ForEach(model.quickReplies, id: \.self) { reply in
-                        Button { model.run(text: reply.text, prefill: reply.prefill) } label: {
-                            chip(reply.label, accent: true)
-                        }
+                    AranShortcutButton(onAsk: { model.run(text: $0, prefill: false) }) {
+                        Label("เมนูลัด", systemImage: "plus")
+                            .font(.compound.bodySMSemibold)
+                            .foregroundStyle(.compound.textPrimary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Color.compound.bgSubtleSecondary, in: Capsule())
                     }
-                    ForEach(model.menu, id: \.self) { item in
-                        Button { model.open(item, openURL: openURL) } label: {
-                            chip(item.label + (item.type == "text" ? "" : " ↗"), accent: false)
-                        }
+                    ForEach(model.quickReplies, id: \.self) { reply in
+                        Button { model.run(text: reply.text, prefill: reply.prefill) } label: { chip(reply.label) }
                     }
                 }
                 .padding(.horizontal, 12)
@@ -217,19 +162,16 @@ struct AranBotBar: View {
             .buttonStyle(.plain)
             .padding(.top, 4)
             .padding(.bottom, 2)
-            // เครื่องมือช่างหน้างาน: อ่านฉลาก · เช็กอิน · สแกนแลน (AranFieldTools.swift)
-            AranFieldToolsRow()
         }
     }
 
-    private func chip(_ text: String, accent: Bool) -> some View {
+    private func chip(_ text: String) -> some View {
         Text(text)
             .font(.compound.bodySMSemibold)
-            .foregroundStyle(accent ? .compound.textActionAccent : .compound.textPrimary)
+            .foregroundStyle(.compound.textActionAccent)
             .lineLimit(1)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(accent ? Color.clear : Color.compound.bgSubtleSecondary, in: Capsule())
-            .overlay { if accent { Capsule().stroke(Color.compound.textActionAccent, lineWidth: 1) } }
+            .overlay { Capsule().stroke(Color.compound.textActionAccent, lineWidth: 1) }
     }
 }

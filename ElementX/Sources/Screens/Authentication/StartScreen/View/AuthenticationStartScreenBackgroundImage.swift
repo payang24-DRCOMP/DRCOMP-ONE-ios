@@ -6,14 +6,13 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+import Compound
 import SwiftUI
 
-/// The background gradient shown on the launch, splash and onboarding screens.
+/// DRCOMP ONE: พื้นเรียบบนหน้าเปิดแอปและหน้าเข้าสู่ระบบ ให้โลโก้เป็นจุดเด่นเดียว (เดิมเป็นภาพไล่สี)
 struct AuthenticationStartScreenBackgroundImage: View {
     var body: some View {
-        Image(asset: Asset.Images.launchBackground)
-            .resizable()
-            .scaledToFill()
+        Color.compound.bgCanvasDefault
             .ignoresSafeArea()
             .accessibilityHidden(true)
     }

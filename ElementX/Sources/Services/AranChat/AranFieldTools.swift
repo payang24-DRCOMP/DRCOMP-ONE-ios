@@ -1,5 +1,5 @@
 //
-// DRCOMP ONE — เครื่องมือช่างหน้างาน (แถวปุ่มใต้เมนูบอท ในห้องที่มี DRCOMP AI) · ชุดเดียวกับ Android AranFieldTools.kt
+// DRCOMP ONE — เครื่องมือช่างหน้างาน (หน้าจออยู่ที่ AranShortcuts.swift) · ชุดเดียวกับ Android AranFieldTools.kt
 //   🏷️ อ่านฉลาก : ถ่ายรูปฉลาก → server อ่านยี่ห้อ/รุ่น/ซีเรียล + เช็กประกัน + ปุ่มเปิดใบงานซ่อม (ผลขึ้นในแชทกับ DRCOMP AI)
 //   🕘 ลงเวลา   : เข้า/ออกงาน ผ่านระบบลงเวลาเดิมของร้าน (/employee-app → time_attendance — เงื่อนไขรัศมีสาขา/นอกสถานที่/สาย อยู่ที่ร้าน)
 //                 นอกสถานที่ = ชื่อหน้างาน (เสนอจากปฏิทินทีม) + รูปหน้างาน (ข้ามได้)
@@ -18,12 +18,12 @@ import SwiftUI
 import UIKit
 
 enum AranFieldAPI {
-    static func post(_ kind: String, body: Data, type: String) async throws -> [String: Any] {
+    static func post(_ kind: String, body: Data, type: String, timeout: TimeInterval = 90) async throws -> [String: Any] {
         guard let client = AranSession.client else { throw URLError(.userAuthenticationRequired) }
         let server = try client.userId().split(separator: ":", maxSplits: 1).last.map(String.init) ?? ""
         guard let url = URL(string: "https://app.\(server)/api/notify/field/\(kind)") else { throw URLError(.badURL) }
         let token = try await client.requestOpenidToken()
-        var req = URLRequest(url: url, timeoutInterval: 90)
+        var req = URLRequest(url: url, timeoutInterval: timeout)
         req.httpMethod = "POST"
         req.setValue(type, forHTTPHeaderField: "Content-Type")
         req.setValue(token.accessToken, forHTTPHeaderField: "X-AranChat-OpenID")
@@ -181,160 +181,3 @@ enum AranLanScan {
         return ["network": ["ip": me, "subnet": "\(base).0/24"], "devices": devices]
     }
 }
-
-/// แถวปุ่มเครื่องมือช่าง
-struct AranFieldToolsRow: View {
-    @State private var status: String?
-    @State private var busy = false
-    @State private var cameraFor: String?
-    @State private var pendingLocation: CLLocation?
-    @State private var locator = AranOneShotLocation()
-    @State private var attendance: [String: Any]?
-    @State private var showAttendance = false
-    @State private var showOutside = false
-    @State private var outsideName = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    tool("🏷️ อ่านฉลาก") { cameraFor = "label" }
-                    tool("🕘 ลงเวลาเข้า-ออก") { openAttendance() }
-                    tool("📡 สแกนแลน") { scan() }
-                }
-                .padding(.horizontal, 12)
-            }
-            if let status {
-                Text(status).font(.compound.bodyXS).foregroundStyle(.compound.textSecondary).padding(.horizontal, 16)
-                    .onTapGesture { if !busy { self.status = nil } }
-            }
-        }
-        .confirmationDialog(attendanceTitle, isPresented: $showAttendance, titleVisibility: .visible) {
-            if checkedIn == nil {
-                Button("เข้างานที่สาขา") { locate { sendAttendance(action: "in", mode: "branch", photo: nil) } }
-                Button("นอกสถานที่…") { showOutside = true }
-            } else if checkedOut == nil {
-                Button("ลงเวลาออกงาน") { locate { sendAttendance(action: "out", mode: "branch", photo: nil) } }
-            }
-            Button("ปิด", role: .cancel) { }
-        } message: {
-            Text(attendanceMessage)
-        }
-        .alert("ลงเวลานอกสถานที่", isPresented: $showOutside) {
-            TextField("ชื่อสถานที่/หน้างาน", text: $outsideName)
-            Button("ถัดไป: ถ่ายรูป") { locate { cameraFor = "outside" } }
-            Button("ยกเลิก", role: .cancel) { }
-        } message: {
-            Text(jobs.isEmpty ? "บันทึกพร้อมพิกัด GPS และรูปหน้างาน" : "งานของคุณวันนี้: " + jobs.joined(separator: " · "))
-        }
-        .sheet(item: Binding(get: { cameraFor.map { AranSheetID(id: $0) } }, set: { cameraFor = $0?.id })) { sheet in
-            AranCameraPicker { image in
-                cameraFor = nil
-                photoTaken(image, purpose: sheet.id)
-            }
-            .ignoresSafeArea()
-        }
-    }
-
-    private func tool(_ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: { status = nil; action() }) {
-            Text(label).font(.compound.bodySMSemibold).foregroundStyle(busy ? .compound.textDisabled : .compound.textPrimary)
-                .lineLimit(1).padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Color.compound.bgSubtleSecondary, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .disabled(busy)
-    }
-
-    private func run(_ start: String, _ work: @escaping () async throws -> String) {
-        busy = true
-        status = start
-        Task {
-            do { let msg = try await work(); status = msg.isEmpty ? nil : msg } catch { status = "⚠️ \(error.localizedDescription)" }
-            busy = false
-        }
-    }
-
-    private func photoTaken(_ image: UIImage?, purpose: String) {
-        let data = image.flatMap { AranFieldAPI.jpeg($0) }
-        if purpose == "label" {
-            guard let data else { status = "ยกเลิกแล้ว"; return }
-            run("🏷️ กำลังอ่านฉลาก…") {
-                _ = try await AranFieldAPI.post("label", body: data, type: "image/jpeg")
-                return "🏷️ อ่านฉลากแล้ว — ผลอยู่ในแชทกับ DRCOMP AI"
-            }
-        } else if purpose == "outside" {
-            sendAttendance(action: "in", mode: "outside", photo: data)
-        }
-    }
-
-    // MARK: ลงเวลา
-
-    private var checkedIn: String? { (attendance?["checked_in"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
-    private var checkedOut: String? { (attendance?["checked_out"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
-    private var jobs: [String] { attendance?["jobs"] as? [String] ?? [] }
-    private var attendanceTitle: String { "🕘 ลงเวลา — \(attendance?["name"] as? String ?? "") (\(attendance?["employee_code"] as? String ?? ""))" }
-    private var attendanceMessage: String {
-        if let i = checkedIn, let o = checkedOut { return "เข้างาน \(i) น. · ออกงาน \(o) น. — วันนี้ลงเวลาครบแล้ว" }
-        if let i = checkedIn { return "เข้างาน \(i) น.\(attendance?["late"] as? Bool == true ? " (สาย)" : "") · \(attendance?["place"] as? String ?? "")\nยังไม่ได้ลงเวลาออกงาน" }
-        return "วันนี้ยังไม่ได้ลงเวลาเข้างาน\nอยู่ที่สาขา = ต้องอยู่ในรัศมีสาขา · ออกงานข้างนอก = เลือก \"นอกสถานที่\""
-    }
-
-    private func openAttendance() {
-        run("🕘 กำลังดูเวลาวันนี้…") {
-            let r = try await AranFieldAPI.post("attendance", body: JSONSerialization.data(withJSONObject: ["action": "status"]), type: "application/json")
-            attendance = r
-            outsideName = r["suggestion"] as? String ?? ""
-            showAttendance = true
-            return ""
-        }
-    }
-
-    /// หาตำแหน่งแล้วทำต่อ
-    private func locate(then next: @escaping () -> Void) {
-        busy = true
-        status = "📍 กำลังหาตำแหน่ง GPS…"
-        Task {
-            pendingLocation = await locator.get()
-            busy = false
-            status = nil
-            next()
-        }
-    }
-
-    private func sendAttendance(action: String, mode: String, photo: Data?) {
-        run(action == "out" ? "🕔 กำลังลงเวลาออกงาน…" : "🕘 กำลังลงเวลาเข้างาน…") {
-            var body: [String: Any] = ["action": action, "mode": mode,
-                                       "device": ["platform": "iOS \(UIDevice.current.systemVersion) \(UIDevice.current.model)",
-                                                  "fingerprint": "ios-" + (UIDevice.current.identifierForVendor?.uuidString ?? "x"),
-                                                  "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""]]
-            if mode == "outside" { body["outside_name"] = outsideName.trimmingCharacters(in: .whitespaces) }
-            if let loc = pendingLocation {
-                body["lat"] = loc.coordinate.latitude
-                body["lng"] = loc.coordinate.longitude
-                body["accuracy"] = loc.horizontalAccuracy
-            }
-            if let photo { body["photo"] = photo.base64EncodedString() }
-            let r = try await AranFieldAPI.post("attendance", body: JSONSerialization.data(withJSONObject: body), type: "application/json")
-            if r["ok"] as? Bool == true {
-                let time = r["time"] as? String ?? ""
-                return action == "out" ? "🕔 ลงเวลาออกงาน \(time) น. แล้ว" : "🕘 ลงเวลาเข้างาน \(time) น.\(r["late"] as? Bool == true ? " (สาย)" : "") · \(r["where"] as? String ?? "")"
-            }
-            if r["needs_outside"] as? Bool == true {
-                attendance = r
-                showOutside = true
-            }
-            return "⚠️ \(r["error"] as? String ?? "ลงเวลาไม่สำเร็จ")"
-        }
-    }
-
-    private func scan() {
-        run("📡 เริ่มสแกน (~20 วิ)…") {
-            let r = try await AranLanScan.run { msg in Task { @MainActor in status = msg } }
-            let res = try await AranFieldAPI.post("lanscan", body: JSONSerialization.data(withJSONObject: r), type: "application/json")
-            return "📡 สแกนเสร็จ (กล้อง/NVR \(res["cameras"] as? Int ?? 0)) — ผลและคำวิเคราะห์อยู่ในแชทกับ DRCOMP AI"
-        }
-    }
-}
-
-private struct AranSheetID: Identifiable { let id: String }
