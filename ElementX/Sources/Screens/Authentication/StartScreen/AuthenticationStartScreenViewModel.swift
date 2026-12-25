@@ -49,7 +49,8 @@ class AuthenticationStartScreenViewModel: AuthenticationStartScreenViewModelType
             // The assumption here being that if you're running a custom app, your users will already be created.
             serverNameOrBaseURL = appSettings.accountProviders.count == 1 ? appSettings.accountProviders[0].serverNameOrBaseURL : nil
             showCreateAccountButton = false
-            showQRCodeLoginButton = isQRCodeScanningSupported
+            // DRCOMP: เซิร์ฟเวอร์ปิด MSC4108 อยู่ ปุ่มสแกน QR จึงใช้ไม่ได้ — เปิดแล้วเปลี่ยนกลับเป็น isQRCodeScanningSupported
+            showQRCodeLoginButton = false
         } else if let provisioningParameters {
             // We only show the "Sign in to …" button when using a provisioning link.
             serverNameOrBaseURL = provisioningParameters.accountProvider

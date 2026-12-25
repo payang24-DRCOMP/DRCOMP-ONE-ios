@@ -9,7 +9,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 
-import AVFoundation
+@preconcurrency import AVFoundation
 import Compound
 import SwiftUI
 
@@ -48,7 +48,7 @@ final class AranVoiceLiveSession {
                 let token = try await client.requestOpenidToken()
                 let hello: [String: Any] = ["mode": "live", "end_silence_ms": 800,
                                             "openid": ["access_token": token.accessToken, "token_type": token.tokenType,
-                                                       "matrix_server_name": token.matrixServerName, "expires_in": token.expiresIn]]
+                                                       "matrix_server_name": token.matrixServerName, "expires_in": token.expiresInSeconds]]
                 let ws = URLSession.shared.webSocketTask(with: url)
                 task = ws
                 ws.resume()
@@ -142,7 +142,7 @@ final class AranVoiceLiveSession {
         }
         queued += 1
         phase = .speaking
-        player.scheduleBuffer(buf) { [weak self] in
+        player.scheduleBuffer(buf) { @Sendable [weak self] in
             Task { @MainActor in
                 guard let self else { return }
                 self.queued = max(0, self.queued - 1)
@@ -160,9 +160,11 @@ final class AranVoiceLiveSession {
         engine.connect(player, to: engine.mainMixerNode, format: outFormat)
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
+        // ไม่มีไมค์ (เช่น Mac ที่ไม่ได้ต่อไมค์) = 0 Hz ซึ่งทำให้ installTap ปิดแอป
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw AVError(.deviceNotConnected) }
         converter = AVAudioConverter(from: format, to: micFormat)
         input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
+        input.installTap(onBus: 0, bufferSize: 4096, format: format) { @Sendable [weak self] buffer, _ in // เรียกจากเธรดเสียง ห้ามเป็น MainActor
             self?.forward(buffer)
         }
         engine.prepare()

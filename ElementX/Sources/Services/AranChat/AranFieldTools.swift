@@ -13,6 +13,7 @@
 
 import CoreLocation
 import Network
+import os
 import SwiftUI
 import UIKit
 
@@ -49,14 +50,21 @@ enum AranFieldAPI {
 final class AranOneShotLocation: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var cont: CheckedContinuation<CLLocation?, Never>?
+    private var requestID = 0
 
     func get() async -> CLLocation? {
-        await withCheckedContinuation { c in
+        finish(nil)
+        requestID += 1
+        let id = requestID
+        return await withCheckedContinuation { c in
             cont = c
             manager.delegate = self
             manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
             if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() } else { manager.requestLocation() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.finish(nil) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+                // ตัวจับเวลาของคำขอเก่าห้ามยกเลิกคำขอใหม่
+                if self?.requestID == id { self?.finish(nil) }
+            }
         }
     }
 
@@ -64,8 +72,9 @@ final class AranOneShotLocation: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
         Task { @MainActor in
-            switch m.authorizationStatus {
-            case .authorizedWhenInUse, .authorizedAlways: m.requestLocation()
+            guard cont != nil else { return }
+            switch manager.authorizationStatus {
+            case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
             case .denied, .restricted: finish(nil)
             default: break
             }
@@ -123,13 +132,17 @@ enum AranLanScan {
         return addr
     }
 
-    static func probe(_ ip: String, _ port: UInt16) async -> Bool {
+    nonisolated static func probe(_ ip: String, _ port: UInt16) async -> Bool {
         await withCheckedContinuation { c in
             let conn = NWConnection(host: NWEndpoint.Host(ip), port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
-            var done = false
-            let finish: (Bool) -> Void = { ok in
-                guard !done else { return }
-                done = true
+            let isDone = OSAllocatedUnfairLock(initialState: false)
+            // เรียกได้จากหลายเธรดพร้อมกัน แต่ต้อง resume ครั้งเดียว
+            let finish: @Sendable (Bool) -> Void = { ok in
+                let isFirst = isDone.withLock { done in
+                    defer { done = true }
+                    return !done
+                }
+                guard isFirst else { return }
                 conn.cancel()
                 c.resume(returning: ok)
             }

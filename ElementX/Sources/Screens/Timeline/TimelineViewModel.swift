@@ -54,6 +54,8 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
     private var playedReactionEffects: Set<ReactionSender> = []
     @CancellableTask private var pendingReactionEffectTask: Task<Void, Never>?
     
+    // DRCOMP: Swift 6.2 (Xcode 26) optimiser ล้มที่ฟังก์ชันนี้ตอน build Release — ใช้ Xcode 27 แล้วลบได้
+    @_optimize(none)
     init(roomProxy: JoinedRoomProxyProtocol,
          focussedEventID: String? = nil,
          timelineController: TimelineControllerProtocol,
