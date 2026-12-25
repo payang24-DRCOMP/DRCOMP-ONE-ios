@@ -481,7 +481,39 @@ struct AranAttendanceView: View {
         }
     }
 
+    /// ผลลงเวลาที่สำเร็จ → หน้าต่างแจ้งพร้อมรายละเอียด
+    private struct Receipt {
+        let title: String
+        let details: String
+
+        init(_ json: [String: Any], today: Today, isCheckOut: Bool) {
+            title = isCheckOut ? "ลงชื่อออกงานสำเร็จ" : "ลงชื่อเข้างานสำเร็จ"
+            let time = json["time"] as? String ?? ""
+            var lines = [today.code.isEmpty ? today.name : "\(today.name) (\(today.code))", Self.dateText]
+            if isCheckOut {
+                lines.append("เข้างาน \(today.checkedIn ?? "-") น. · ออกงาน \(time) น.")
+                let hours = (json["hours"] as? NSNumber)?.doubleValue ?? (json["hours"] as? String).flatMap(Double.init)
+                if let hours { lines.append("รวมเวลาทำงาน \(String(format: "%.1f", hours)) ชม.") }
+            } else {
+                lines.append("เวลา \(time) น.\(today.isLate ? " (สาย)" : "")")
+                if !today.place.isEmpty { lines.append(today.place.hasPrefix("นอกสถานที่") ? today.place : "สถานที่: \(today.place)") }
+            }
+            details = lines.filter { !$0.isEmpty }.joined(separator: "\n")
+        }
+
+        private static var dateText: String {
+            let formatter = DateFormatter()
+            formatter.calendar = Calendar(identifier: .buddhist)
+            formatter.locale = Locale(identifier: "th_TH")
+            formatter.timeZone = TimeZone(identifier: "Asia/Bangkok")
+            formatter.dateFormat = "EEEE d MMM yyyy"
+            return formatter.string(from: Date())
+        }
+    }
+
     @Environment(\.openURL) private var openURL
+    @State private var receipt: Receipt?
+    @State private var isShowingReceipt = false
     @State private var today: Today?
     @State private var progress: String?
     @State private var message: String?
@@ -531,6 +563,9 @@ struct AranAttendanceView: View {
         } message: {
             Text("ลงได้วันละครั้ง")
         }
+        .alert(receipt?.title ?? "", isPresented: $isShowingReceipt, presenting: receipt) { _ in
+            Button("ตกลง") { }
+        } message: { Text($0.details) }
     }
 
     // MARK: ส่วนประกอบ
@@ -647,13 +682,16 @@ struct AranAttendanceView: View {
             progress = isCheckOut ? "กำลังลงชื่อออกงาน…" : "กำลังลงชื่อเข้างาน…"
             do {
                 let json = try await post(body(isCheckOut: isCheckOut, isOutside: isOutside, location: location))
-                today = Today(json)
+                let result = Today(json)
+                today = result
                 guard json["ok"] as? Bool == true else {
                     if json["needs_outside"] as? Bool == true { self.isOutside = true }
                     show(json["error"] as? String ?? "ลงเวลาไม่สำเร็จ", isError: true)
                     return
                 }
                 show("\(isCheckOut ? "ลงชื่อออกงาน" : "ลงชื่อเข้างาน")แล้ว \(json["time"] as? String ?? "") น.", isError: false)
+                receipt = Receipt(json, today: result, isCheckOut: isCheckOut)
+                isShowingReceipt = true
             } catch {
                 // เน็ตหลุดหลังส่ง = เซิร์ฟเวอร์อาจบันทึกไปแล้ว → ดึงสถานะจริงมาแสดงก่อนให้กดซ้ำ
                 let reason = error.localizedDescription

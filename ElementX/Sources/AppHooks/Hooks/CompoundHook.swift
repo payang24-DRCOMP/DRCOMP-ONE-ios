@@ -18,11 +18,12 @@ nonisolated protocol CompoundHookProtocol: Sendable {
 struct DefaultCompoundHook: CompoundHookProtocol {
     func override(colors: CompoundColors, uiColors: CompoundUIColors) {
         // โหมดมืดใช้น้ำเงินสว่าง #6B9BFF คู่ตัวหนังสือเข้ม: น้ำเงินเข้มบนพื้นดำอ่านไม่ออก
-        let brand = UIColor { $0.userInterfaceStyle == .dark
+        // @Sendable จำเป็น: SwiftUI เรียกจากเธรดวาดภาพเบื้องหลัง ถ้าเป็น MainActor แอปเด้งทันที
+        let brand = UIColor { @Sendable traits in traits.userInterfaceStyle == .dark
             ? UIColor(red: 0x6B / 255, green: 0x9B / 255, blue: 0xFF / 255, alpha: 1)
             : UIColor(red: 0x14 / 255, green: 0x47 / 255, blue: 0xE6 / 255, alpha: 1)
         }
-        let pressed = UIColor { $0.userInterfaceStyle == .dark
+        let pressed = UIColor { @Sendable traits in traits.userInterfaceStyle == .dark
             ? UIColor(red: 0x56 / 255, green: 0x7C / 255, blue: 0xCC / 255, alpha: 1)
             : UIColor(red: 0x10 / 255, green: 0x39 / 255, blue: 0xB8 / 255, alpha: 1)
         }
