@@ -14,13 +14,18 @@ nonisolated protocol CompoundHookProtocol: Sendable {
     @MainActor func override(colors: CompoundColors, uiColors: CompoundUIColors)
 }
 
-/// AranChat: สีหลักของแบรนด์ (#1447E6) บนปุ่ม/ลิงก์/ไอคอนเน้น — ชุดเดียวกับ Android (`AranChatBrand.semanticColors`)
+/// DRCOMP ONE: สีหลักของแบรนด์บนปุ่ม/ลิงก์/ไอคอนเน้น — ชุดเดียวกับ Android (`AranChatBrand.semanticColors`)
 struct DefaultCompoundHook: CompoundHookProtocol {
     func override(colors: CompoundColors, uiColors: CompoundUIColors) {
-        let brand = UIColor(red: 0x14 / 255, green: 0x47 / 255, blue: 0xE6 / 255, alpha: 1)
-        let pressed = UIColor { $0.userInterfaceStyle == .dark ? brand : UIColor(red: 0x10 / 255, green: 0x39 / 255, blue: 0xB8 / 255, alpha: 1) }
-        // โหมดมืด: ปุ่มของ Element เป็นพื้นขาวตัวอักษรดำ → พื้นม่วงต้องใช้ตัวอักษรขาวเสมอ
-        let onBrand = UIColor.white
+        // โหมดมืดใช้น้ำเงินสว่าง #6B9BFF คู่ตัวหนังสือเข้ม: น้ำเงินเข้มบนพื้นดำอ่านไม่ออก
+        let brand = UIColor { $0.userInterfaceStyle == .dark
+            ? UIColor(red: 0x6B / 255, green: 0x9B / 255, blue: 0xFF / 255, alpha: 1)
+            : UIColor(red: 0x14 / 255, green: 0x47 / 255, blue: 0xE6 / 255, alpha: 1)
+        }
+        let pressed = UIColor { $0.userInterfaceStyle == .dark
+            ? UIColor(red: 0x56 / 255, green: 0x7C / 255, blue: 0xCC / 255, alpha: 1)
+            : UIColor(red: 0x10 / 255, green: 0x39 / 255, blue: 0xB8 / 255, alpha: 1)
+        }
 
         let solid: [(KeyPath<CompoundUIColorTokens, UIColor> & Sendable, KeyPath<CompoundColorTokens, Color> & Sendable, UIColor)] = [
             (\.bgActionPrimaryRest, \.bgActionPrimaryRest, brand),
@@ -32,25 +37,16 @@ struct DefaultCompoundHook: CompoundHookProtocol {
             (\.iconAccentPrimary, \.iconAccentPrimary, brand),
             (\.iconAccentTertiary, \.iconAccentTertiary, brand),
             (\.textActionAccent, \.textActionAccent, brand),
-            (\.textOnSolidPrimary, \.textOnSolidPrimary, onBrand),
-            (\.iconOnSolidPrimary, \.iconOnSolidPrimary, onBrand)
+            // หัวหน้ารายการแชท: พื้นเรียบ ไม่มีแสงไล่สี
+            (\.gradientSubtleStop1, \.gradientSubtleStop1, .clear),
+            (\.gradientSubtleStop2, \.gradientSubtleStop2, .clear),
+            (\.gradientSubtleStop3, \.gradientSubtleStop3, .clear),
+            (\.gradientSubtleStop4, \.gradientSubtleStop4, .clear),
+            (\.gradientSubtleStop5, \.gradientSubtleStop5, .clear)
         ]
         for (uiKeyPath, keyPath, color) in solid {
             uiColors.override(uiKeyPath, with: color)
             colors.override(keyPath, with: Color(uiColor: color))
-        }
-
-        // แสงไล่สีด้านบนหน้ารายการแชท (bloom) — เขียวของ Element → ม่วง
-        let subtle: [(KeyPath<CompoundUIColorTokens, UIColor> & Sendable, KeyPath<CompoundColorTokens, Color> & Sendable, UIColor, Color)] = [
-            (\.gradientSubtleStop1, \.gradientSubtleStop1, CompoundCoreUIColorTokens.alphaPurple500, CompoundCoreColorTokens.alphaPurple500),
-            (\.gradientSubtleStop2, \.gradientSubtleStop2, CompoundCoreUIColorTokens.alphaPurple400, CompoundCoreColorTokens.alphaPurple400),
-            (\.gradientSubtleStop3, \.gradientSubtleStop3, CompoundCoreUIColorTokens.alphaPurple300, CompoundCoreColorTokens.alphaPurple300),
-            (\.gradientSubtleStop4, \.gradientSubtleStop4, CompoundCoreUIColorTokens.alphaPurple200, CompoundCoreColorTokens.alphaPurple200),
-            (\.gradientSubtleStop5, \.gradientSubtleStop5, CompoundCoreUIColorTokens.alphaPurple100, CompoundCoreColorTokens.alphaPurple100)
-        ]
-        for (uiKeyPath, keyPath, uiColor, color) in subtle {
-            uiColors.override(uiKeyPath, with: uiColor)
-            colors.override(keyPath, with: color)
         }
     }
 }
