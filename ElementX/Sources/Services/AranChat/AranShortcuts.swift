@@ -51,12 +51,12 @@ struct AranShortcutError: LocalizedError {
 /// ไอคอนพื้นสี ไอคอนขาว — ชุดและสีเดียวกับ Android / Windows
 /// Phosphor Icons แบบ fill (MIT, © 2023 Phosphor Icons) อยู่ใน Assets.xcassets/images/aran
 enum AranIcon: String {
-    case attendance, ask, pos, tools, analytics, content, documents, web
+    case attendance, ask, products, pos, tools, analytics, content, documents, web
     case leave, commission, expenses, delivery, receipt, overtime, label, wifi, repair
 
     var color: Color {
         switch self {
-        case .attendance, .overtime, .wifi: Color(red: 0x14 / 255, green: 0x47 / 255, blue: 0xE6 / 255)
+        case .attendance, .products, .overtime, .wifi: Color(red: 0x14 / 255, green: 0x47 / 255, blue: 0xE6 / 255)
         case .ask, .label: Color(red: 0x0B / 255, green: 0x7F / 255, blue: 0x94 / 255)
         case .pos, .commission, .receipt: Color(red: 0x0C / 255, green: 0x83 / 255, blue: 0x46 / 255)
         case .tools, .expenses, .repair, .delivery: Color(red: 0xC2 / 255, green: 0x54 / 255, blue: 0x0A / 255)
@@ -88,9 +88,9 @@ private struct AranIconTile: View {
     }
 }
 
-/// เมนูหน้าแรก เรียงตามนี้
+/// เมนูหน้าแรก เรียงตามนี้ (products เป็นแถบค้นหาใต้ไอคอน)
 enum AranShortcut: String, Identifiable, CaseIterable {
-    case attendance, ask, pos, tools, analytics, content, documents, web
+    case attendance, ask, products, pos, tools, analytics, content, documents, web
 
     var id: String { rawValue }
 
@@ -98,6 +98,7 @@ enum AranShortcut: String, Identifiable, CaseIterable {
         switch self {
         case .attendance: "ลงชื่องาน"
         case .ask: "ถาม AI"
+        case .products: "ค้นหาสินค้า"
         case .pos: "ขายสินค้า"
         case .tools: "งานช่าง"
         case .analytics: "Staff Analytics"
@@ -109,6 +110,7 @@ enum AranShortcut: String, Identifiable, CaseIterable {
 
     var detail: String? {
         switch self {
+        case .products: "ดูราคาและจำนวนที่เหลือ"
         case .pos: "ระบบ POS ขายหน้าร้าน"
         case .analytics: "ผลงานทีมและปฏิทินงาน"
         case .content: "คอนเทนต์ออนไลน์ที่รออนุมัติและลงแล้ว"
@@ -120,6 +122,7 @@ enum AranShortcut: String, Identifiable, CaseIterable {
         switch self {
         case .attendance: .attendance
         case .ask: .ask
+        case .products: .products
         case .pos: .pos
         case .tools: .tools
         case .analytics: .analytics
@@ -151,10 +154,24 @@ struct AranShortcutRow: View {
     @State private var link: AranWebLink?
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4), spacing: 16) {
-            ForEach(AranShortcut.allCases) { item in
-                AranShortcutTile(shortcut: item, isBusy: opening == item) { select(item) }
+        VStack(spacing: 16) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4), spacing: 16) {
+                ForEach(AranShortcut.allCases.filter { $0 != .products }) { item in
+                    AranShortcutTile(shortcut: item, isBusy: opening == item) { select(item) }
+                }
             }
+            Button { select(.products) } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.compound.iconAccentPrimary).accessibilityHidden(true)
+                    Text("ค้นหาสินค้า ดูราคาและของเหลือ").font(.compound.bodyMD).foregroundStyle(.compound.textSecondary)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(Color.compound.bgSubtleSecondary, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
         }
         .padding(12)
         .fullScreenCover(item: $link) { AranSafariView(url: $0.url).ignoresSafeArea() }
@@ -244,7 +261,7 @@ struct AranShortcutSheet: View {
                     Button { openWeb(path) } label: { AranMenuRow(title: item.title, detail: item.detail, icon: item.icon) }
                 } else {
                     NavigationLink { destination(item) } label: {
-                        AranMenuRow(title: item.title, icon: item.icon)
+                        AranMenuRow(title: item.title, detail: item.detail, icon: item.icon)
                     }
                 }
             }
@@ -263,6 +280,7 @@ struct AranShortcutSheet: View {
         case .ask: AranAskView(onAsk: onAsk, onOpenRoom: openRoom, close: { dismiss() })
         case .web: AranWebMenuView()
         case .tools: AranToolsView(canOpenRoom: onOpenRoom != nil, onOpenRoom: openRoom)
+        case .products: AranProductSearchView()
         case .documents: AranDocumentsMenuView()
         case .pos, .analytics, .content: EmptyView() // เปิดหน้าเว็บตรง (path)
         }
@@ -403,6 +421,166 @@ private struct AranAskView: View {
             do { onOpenRoom(try await AranBotChat.send(text)) } catch { errorText = "ส่งไม่สำเร็จ: \(error.localizedDescription)" }
             isBusy = false
         }
+    }
+}
+
+// MARK: - ค้นหาสินค้า
+
+struct AranProduct: Identifiable {
+    let id: String, name: String, code: String, unit: String
+    let price: Double, salePrice: Double?, stock: Double?
+    let isByOrder: Bool
+    let image: URL?
+
+    init?(_ json: [String: Any]) {
+        guard let id = json["id"] as? String, let name = json["name"] as? String else { return nil }
+        self.id = id
+        self.name = name
+        code = json["code"] as? String ?? ""
+        unit = json["unit"] as? String ?? "ชิ้น"
+        price = json["price"] as? Double ?? 0
+        salePrice = json["sale_price"] as? Double
+        stock = json["stock"] as? Double
+        isByOrder = json["by_order"] as? Bool ?? false
+        image = (json["image"] as? String).flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
+    }
+
+    static func number(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US")))
+    }
+
+    var priceText: String {
+        let current = salePrice ?? price
+        return current > 0 ? "\(Self.number(current)) บาท" : "ยังไม่ตั้งราคา"
+    }
+
+    /// nil = สินค้านี้ร้านไม่นับสต็อก
+    var stockText: String? {
+        guard let stock else { return nil }
+        if stock > 0 { return "มี \(Self.number(stock)) \(unit)" }
+        return isByOrder ? "สั่งได้" : "หมด"
+    }
+}
+
+/// พิมพ์แล้วค้นให้เองจากระบบร้าน (สะกดเพี้ยนหรือพิมพ์ชื่อยี่ห้อเป็นไทยก็เจอ) · แตะเพื่อคัดลอกชื่อและราคาไปตอบลูกค้า
+private struct AranProductSearchView: View {
+    @State private var query = ""
+    @State private var products: [AranProduct] = []
+    @State private var message: String?
+    @State private var isSearching = false
+    @State private var copiedID: String?
+    @FocusState private var isFocused: Bool
+
+    private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.compound.iconTertiary).accessibilityHidden(true)
+                TextField("ชื่อ ยี่ห้อ หรือรุ่น เช่น epson l3250", text: $query)
+                    .focused($isFocused)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                if isSearching {
+                    ProgressView()
+                } else if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.compound.iconTertiary).frame(width: 44, height: 44) }
+                        .accessibilityLabel("ล้างคำค้น")
+                }
+            }
+            .frame(minHeight: 48)
+            .padding(.horizontal, 16)
+            .background(Color.compound.bgSubtleSecondary, in: Capsule())
+            .padding(16)
+            ScrollView {
+                LazyVStack(spacing: 8) {
+                    if let message { Text(message).font(.compound.bodyMD).foregroundStyle(.compound.textSecondary).multilineTextAlignment(.center).padding(24) }
+                    ForEach(products) { product in
+                        Button { copy(product) } label: { AranProductRow(product: product, isCopied: copiedID == product.id) }
+                            .accessibilityHint("คัดลอกชื่อและราคา")
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
+            }
+            .scrollDismissesKeyboard(.immediately)
+        }
+        .buttonStyle(.plain)
+        .background(Color.compound.bgCanvasDefault)
+        .navigationTitle(AranShortcut.products.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { isFocused = true }
+        .task(id: trimmed) { await search(trimmed) }
+    }
+
+    private func search(_ text: String) async {
+        guard text.count >= 2 else {
+            products = []
+            isSearching = false
+            message = "พิมพ์อย่างน้อย 2 ตัวอักษร แตะสินค้าเพื่อคัดลอกชื่อและราคา"
+            return
+        }
+        // รอให้หยุดพิมพ์ก่อน — พิมพ์ต่อ = งานนี้ถูกยกเลิก
+        guard await (try? Task.sleep(for: .milliseconds(300))) != nil else { return }
+        isSearching = true
+        do {
+            let body = try JSONSerialization.data(withJSONObject: ["query": text])
+            let json = try await AranFieldAPI.post("products", body: body, type: "application/json", timeout: 15)
+            guard !Task.isCancelled else { return }
+            products = (json["items"] as? [[String: Any]] ?? []).compactMap(AranProduct.init)
+            message = products.isEmpty ? "ไม่พบ \"\(text)\" ลองพิมพ์สั้นลง เช่น แค่ยี่ห้อหรือรุ่น" : nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            products = []
+            message = "ค้นหาไม่สำเร็จ: \(error.localizedDescription)"
+        }
+        isSearching = false
+    }
+
+    private func copy(_ product: AranProduct) {
+        UIPasteboard.general.string = "\(product.name) \(product.priceText)"
+        copiedID = product.id
+    }
+}
+
+struct AranProductRow: View {
+    let product: AranProduct
+    let isCopied: Bool
+
+    private var stockColor: Color {
+        (product.stock ?? 0) > 0 ? .compound.textSuccessPrimary : product.isByOrder ? .compound.textSecondary : .compound.textCriticalPrimary
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            AsyncImage(url: product.image) { $0.resizable().scaledToFit() } placeholder: {
+                Image("images/aran-pos").foregroundStyle(.compound.iconTertiary)
+            }
+            .frame(width: 64, height: 64)
+            .background(.white)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(product.name).font(.compound.bodyMD).foregroundStyle(.compound.textPrimary).lineLimit(2)
+                HStack(spacing: 8) {
+                    Text(product.priceText).font(.compound.bodyLGSemibold).foregroundStyle(.compound.textPrimary)
+                    if product.salePrice != nil {
+                        Text(AranProduct.number(product.price)).font(.compound.bodySM).strikethrough().foregroundStyle(.compound.textSecondary)
+                    }
+                }
+                if isCopied {
+                    Text("คัดลอกแล้ว").font(.compound.bodySMSemibold).foregroundStyle(.compound.textSecondary)
+                } else if let stock = product.stockText {
+                    Text(stock).font(.compound.bodySMSemibold).foregroundStyle(stockColor)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(12)
+        .background(Color.compound.bgSubtleSecondary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(Rectangle())
     }
 }
 
