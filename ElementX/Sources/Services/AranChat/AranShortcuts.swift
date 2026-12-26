@@ -78,7 +78,7 @@ private struct AranIconTile: View {
             if isBusy {
                 ProgressView().tint(.white)
             } else {
-                Image("aran-\(icon.rawValue)").resizable().scaledToFit().frame(width: size / 2, height: size / 2)
+                Image("images/aran-\(icon.rawValue)").resizable().scaledToFit().frame(width: size / 2, height: size / 2)
             }
         }
         .foregroundStyle(.white)
