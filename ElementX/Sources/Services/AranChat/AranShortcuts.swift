@@ -52,11 +52,11 @@ struct AranShortcutError: LocalizedError {
 /// Phosphor Icons แบบ fill (MIT, © 2023 Phosphor Icons) อยู่ใน Assets.xcassets/images/aran
 enum AranIcon: String {
     case attendance, ask, products, pos, tools, analytics, content, documents, web
-    case leave, commission, expenses, delivery, receipt, overtime, label, wifi, repair
+    case profile, leave, commission, expenses, delivery, receipt, overtime, label, wifi, repair
 
     var color: Color {
         switch self {
-        case .attendance, .products, .overtime, .wifi: Color(red: 0x14 / 255, green: 0x47 / 255, blue: 0xE6 / 255)
+        case .attendance, .products, .overtime, .wifi, .profile: Color(red: 0x14 / 255, green: 0x47 / 255, blue: 0xE6 / 255)
         case .ask, .label: Color(red: 0x0B / 255, green: 0x7F / 255, blue: 0x94 / 255)
         case .pos, .commission, .receipt: Color(red: 0x0C / 255, green: 0x83 / 255, blue: 0x46 / 255)
         case .tools, .expenses, .repair, .delivery: Color(red: 0xC2 / 255, green: 0x54 / 255, blue: 0x0A / 255)
@@ -600,7 +600,7 @@ private struct AranDocumentsMenuView: View {
 /// งานที่ยังต้องทำบนเว็บ
 private struct AranWebMenuView: View {
     var body: some View {
-        AranWebPagesView(title: AranShortcut.web.title, pages: [
+        AranWebPagesView(title: AranShortcut.web.title, hasProfile: true, pages: [
         .init(title: "ลางาน", detail: "ยื่นใบลาและดูผลอนุมัติ", icon: .leave, path: "/leave/my-requests"),
         .init(title: "คอนเทนต์", detail: "คอนเทนต์ออนไลน์ที่รออนุมัติและลงแล้ว", icon: .content, path: "/growth"),
         .init(title: "เบิกค่าใช้จ่าย", detail: "บันทึกค่าใช้จ่ายและติดตามผล", icon: .expenses, path: "/expenses"),
@@ -618,6 +618,7 @@ private struct AranWebPagesView: View {
     }
 
     let title: String
+    var hasProfile = false
     let pages: [Page]
 
     @State private var link: AranWebLink?
@@ -625,6 +626,11 @@ private struct AranWebPagesView: View {
 
     var body: some View {
         AranMenuList {
+            if hasProfile {
+                NavigationLink { AranProfileView() } label: {
+                    AranMenuRow(title: "โปรไฟล์ของฉัน", detail: "ข้อมูลพนักงาน วันลาคงเหลือ และ QR ลงเวลา", icon: .profile)
+                }
+            }
             ForEach(pages) { item in
                 Button { open(item.path) } label: { AranMenuRow(title: item.title, detail: item.detail, icon: item.icon) }
             }
@@ -642,6 +648,165 @@ private struct AranWebPagesView: View {
             link = await AranWebLogin.link(path: path)
             isOpening = false
         }
+    }
+}
+
+// MARK: - โปรไฟล์พนักงาน
+
+struct AranProfile {
+    struct Row: Identifiable {
+        let label: String, value: String
+        var id: String { label }
+    }
+
+    let name: String, position: String
+    let avatar: URL?
+    let rows: [Row], leave: [Row]
+    let month: String?
+    let qr: String
+
+    init?(_ json: [String: Any]) {
+        guard let name = json["name"] as? String, let qr = json["qr"] as? String else { return nil }
+        self.name = name
+        self.qr = qr
+        position = json["position"] as? String ?? ""
+        avatar = (json["avatar"] as? String).flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
+        rows = (json["rows"] as? [[String: Any]] ?? []).compactMap { row in
+            guard let label = row["label"] as? String, let value = row["value"] as? String else { return nil }
+            return Row(label: label, value: value)
+        }
+        leave = (json["leave"] as? [[String: Any]] ?? []).compactMap { row in
+            guard let label = row["name"] as? String, let remaining = row["remaining"] as? Double, let total = row["total"] as? Double else { return nil }
+            return Row(label: label, value: "เหลือ \(AranProduct.number(remaining)) จาก \(AranProduct.number(total)) วัน")
+        }
+        month = (json["month"] as? [String: Any]).flatMap { month in
+            guard let days = month["days"] as? Int else { return nil }
+            let late = month["late"] as? Int ?? 0
+            return "มาทำงาน \(days) วัน" + (late > 0 ? " · สาย \(late) วัน" : "")
+        }
+    }
+}
+
+/// ข้อมูลของตัวเองจากระบบร้าน + QR ให้หน้าลงเวลาของเว็บร้านสแกน (อายุ 5 นาที ขอใหม่เองทุก 4 นาทีขณะเปิดหน้าอยู่)
+private struct AranProfileView: View {
+    @State private var profile: AranProfile?
+    @State private var errorText: String?
+    @State private var attempt = 0
+    @State private var link: AranWebLink?
+    @State private var isOpening = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                if let profile {
+                    AranProfileContent(profile: profile)
+                    Button { edit() } label: { Text(isOpening ? "กำลังเปิดเว็บ…" : "แก้ไขข้อมูลบนเว็บ").frame(maxWidth: .infinity) }
+                        .buttonStyle(.compound(.secondary))
+                        .disabled(isOpening)
+                } else if let errorText {
+                    Text(errorText).font(.compound.bodyMD).foregroundStyle(.compound.textCriticalPrimary).multilineTextAlignment(.center)
+                    Button { attempt += 1 } label: { Text("ลองอีกครั้ง").frame(maxWidth: .infinity) }.buttonStyle(.compound(.secondary))
+                } else {
+                    AranStatusRow(text: "กำลังโหลดโปรไฟล์…", isBusy: true)
+                }
+            }
+            .padding(16)
+        }
+        .background(Color.compound.bgCanvasDefault)
+        .navigationTitle("โปรไฟล์ของฉัน")
+        .navigationBarTitleDisplayMode(.inline)
+        .fullScreenCover(item: $link) { AranSafariView(url: $0.url).ignoresSafeArea() }
+        .task(id: attempt) {
+            while !Task.isCancelled {
+                await load()
+                guard profile != nil, await (try? Task.sleep(for: .seconds(240))) != nil else { return }
+            }
+        }
+    }
+
+    private func load() async {
+        errorText = nil
+        do {
+            let json = try await AranFieldAPI.post("profile", body: Data("{}".utf8), type: "application/json", timeout: 20)
+            guard !Task.isCancelled else { return }
+            profile = AranProfile(json)
+            if profile == nil { errorText = "อ่านข้อมูลโปรไฟล์ไม่ได้" }
+        } catch {
+            guard !Task.isCancelled else { return }
+            // ไม่ค้าง QR ที่หมดอายุไว้ให้สแกน
+            profile = nil
+            errorText = "โหลดโปรไฟล์ไม่สำเร็จ: \(error.localizedDescription)"
+        }
+    }
+
+    private func edit() {
+        isOpening = true
+        Task {
+            link = await AranWebLogin.link(path: "/settings/profile")
+            isOpening = false
+        }
+    }
+}
+
+struct AranProfileContent: View {
+    let profile: AranProfile
+
+    var body: some View {
+        VStack(spacing: 16) {
+            AsyncImage(url: profile.avatar) { $0.resizable().scaledToFill() } placeholder: {
+                ZStack {
+                    AranIcon.profile.color
+                    Text(profile.name.prefix(1)).font(.system(size: 36, weight: .semibold)).foregroundStyle(.white)
+                }
+            }
+            .frame(width: 88, height: 88)
+            .clipShape(Circle())
+            .accessibilityHidden(true)
+            VStack(spacing: 4) {
+                Text(profile.name).font(.compound.headingMDBold).foregroundStyle(.compound.textPrimary)
+                Text(profile.position).font(.compound.bodyMD).foregroundStyle(.compound.textSecondary)
+            }
+            .multilineTextAlignment(.center)
+            VStack(spacing: 8) {
+                if let image = Self.qrImage(profile.qr) {
+                    Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(width: 184, height: 184)
+                        .padding(12)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .accessibilityLabel("QR ลงเวลาของฉัน")
+                }
+                Text("QR ลงเวลา ให้เครื่องของร้านสแกนที่หน้าลงเวลา").font(.compound.bodySM).foregroundStyle(.compound.textSecondary)
+            }
+            card(title: nil, rows: profile.rows)
+            card(title: "เดือนนี้", rows: profile.month.map { [.init(label: "การเข้างาน", value: $0)] } ?? [])
+            card(title: "วันลาคงเหลือ", rows: profile.leave)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func card(title: String?, rows: [AranProfile.Row]) -> some View {
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                if let title { Text(title).font(.compound.bodySMSemibold).foregroundStyle(.compound.textSecondary).accessibilityAddTraits(.isHeader) }
+                ForEach(rows) { row in
+                    HStack(alignment: .top, spacing: 16) {
+                        Text(row.label).font(.compound.bodyMD).foregroundStyle(.compound.textSecondary)
+                        Spacer(minLength: 0)
+                        Text(row.value).font(.compound.bodyMD).foregroundStyle(.compound.textPrimary).multilineTextAlignment(.trailing).textSelection(.enabled)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(16)
+            .background(Color.compound.bgSubtleSecondary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+    }
+
+    static func qrImage(_ text: String) -> UIImage? {
+        let filter = CIFilter(name: "CIQRCodeGenerator", parameters: ["inputMessage": Data(text.utf8), "inputCorrectionLevel": "M"])
+        guard let output = filter?.outputImage?.transformed(by: .init(scaleX: 8, y: 8)),
+              let image = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        return UIImage(cgImage: image)
     }
 }
 
