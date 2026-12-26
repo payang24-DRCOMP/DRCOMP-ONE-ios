@@ -118,7 +118,7 @@ struct HomeScreenContent: View {
         if context.viewState.shouldShowFilters || context.viewState.shouldShowBanner {
             VStack(spacing: 0) {
                 if context.viewState.shouldShowFilters {
-                    // DRCOMP ONE: ลงชื่องาน · ถาม AI · เว็บ DRCOMP · งานช่าง (Services/AranChat/AranShortcuts.swift)
+                    // DRCOMP ONE: เมนูลัด (Services/AranChat/AranShortcuts.swift)
                     AranShortcutRow { context.send(viewAction: .selectRoom(roomIdentifier: $0)) }
                     RoomListFiltersView(state: $context.filtersState)
                 }

@@ -1,6 +1,6 @@
 //
 // DRCOMP ONE — เมนูลัด จัดตามงานของพนักงาน ใช้คำที่ไม่ต้องรู้ศัพท์ช่าง
-//   หน้าแรก       : แถวไอคอนเดียว 4 อัน = ลงชื่องาน · ถาม AI · เว็บ DRCOMP · งานช่าง (จะเพิ่มเมนูใหม่ให้ใส่ในกลุ่ม ไม่เพิ่มไอคอน)
+//   หน้าแรก       : ไอคอน 8 อัน สองแถว · ขายสินค้า / Staff Analytics / คอนเทนต์ เปิดหน้าเว็บ DRCOMP ตรง (เมนูเพิ่มให้ใส่ในกลุ่ม ไม่เพิ่มไอคอน)
 //   แชท DRCOMP AI : ปุ่ม "เมนูลัด" เหนือช่องพิมพ์ เปิดกลุ่มเดียวกัน
 //   ลงชื่องาน / งานช่าง : ยิง API ตรง (AranFieldTools.swift) ไม่ผ่านการพิมพ์คำสั่งในแชท
 //   ถาม AI         : ส่งเป็นคำถามภาษาคน ไม่ใช้คำสั่ง ! จากเมนูของเซิร์ฟเวอร์ เพราะบางคำสั่ง (เช่น !สูตร) บอทไม่รับ
@@ -48,9 +48,49 @@ struct AranShortcutError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// กลุ่มเมนู
+/// ไอคอนพื้นสี ไอคอนขาว — ชุดและสีเดียวกับ Android / Windows
+/// Phosphor Icons แบบ fill (MIT, © 2023 Phosphor Icons) อยู่ใน Assets.xcassets/images/aran
+enum AranIcon: String {
+    case attendance, ask, pos, tools, analytics, content, documents, web
+    case leave, commission, expenses, delivery, receipt, overtime, label, wifi, repair
+
+    var color: Color {
+        switch self {
+        case .attendance, .overtime, .wifi: Color(red: 0x14 / 255, green: 0x47 / 255, blue: 0xE6 / 255)
+        case .ask, .label: Color(red: 0x0B / 255, green: 0x7F / 255, blue: 0x94 / 255)
+        case .pos, .commission, .receipt: Color(red: 0x0C / 255, green: 0x83 / 255, blue: 0x46 / 255)
+        case .tools, .expenses, .repair, .delivery: Color(red: 0xC2 / 255, green: 0x54 / 255, blue: 0x0A / 255)
+        case .analytics: Color(red: 0x6A / 255, green: 0x3F / 255, blue: 0xB8 / 255)
+        case .content: Color(red: 0xC0 / 255, green: 0x2A / 255, blue: 0x6B / 255)
+        case .documents, .leave: Color(red: 0xC7 / 255, green: 0x36 / 255, blue: 0x2F / 255)
+        case .web: Color(red: 0x48 / 255, green: 0x56 / 255, blue: 0x6B / 255)
+        }
+    }
+}
+
+private struct AranIconTile: View {
+    let icon: AranIcon
+    let size: CGFloat
+    var isBusy = false
+
+    var body: some View {
+        ZStack {
+            if isBusy {
+                ProgressView().tint(.white)
+            } else {
+                Image("aran-\(icon.rawValue)").resizable().scaledToFit().frame(width: size / 2, height: size / 2)
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(width: size, height: size)
+        .background(icon.color, in: RoundedRectangle(cornerRadius: size * 0.29, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+/// เมนูหน้าแรก เรียงตามนี้
 enum AranShortcut: String, Identifiable, CaseIterable {
-    case attendance, ask, web, tools
+    case attendance, ask, pos, tools, analytics, content, documents, web
 
     var id: String { rawValue }
 
@@ -58,36 +98,66 @@ enum AranShortcut: String, Identifiable, CaseIterable {
         switch self {
         case .attendance: "ลงชื่องาน"
         case .ask: "ถาม AI"
-        case .web: "เว็บ DRCOMP"
+        case .pos: "ขายสินค้า"
         case .tools: "งานช่าง"
+        case .analytics: "Staff Analytics"
+        case .content: "คอนเทนต์"
+        case .documents: "เอกสารขาย"
+        case .web: "เว็บ DRCOMP"
         }
     }
 
-    var icon: String {
+    var detail: String? {
         switch self {
-        case .attendance: "clock.fill"
-        case .ask: "text.bubble.fill"
-        case .web: "safari.fill"
-        case .tools: "wrench.and.screwdriver.fill"
+        case .pos: "ระบบ POS ขายหน้าร้าน"
+        case .analytics: "ผลงานทีมและปฏิทินงาน"
+        case .content: "คอนเทนต์ออนไลน์ที่รออนุมัติและลงแล้ว"
+        default: nil
+        }
+    }
+
+    var icon: AranIcon {
+        switch self {
+        case .attendance: .attendance
+        case .ask: .ask
+        case .pos: .pos
+        case .tools: .tools
+        case .analytics: .analytics
+        case .content: .content
+        case .documents: .documents
+        case .web: .web
+        }
+    }
+
+    /// มีค่า = แตะแล้วเปิดหน้านี้ของเว็บ DRCOMP เลย ไม่ผ่านแผ่นเมนู
+    var path: String? {
+        switch self {
+        case .pos: "/pos"
+        case .analytics: "/staff-analytics"
+        case .content: "/growth"
+        default: nil
         }
     }
 }
 
-/// แถวไอคอนบนหน้าแรก
+/// ไอคอนเมนูลัดบนหน้าแรก
 struct AranShortcutRow: View {
     let onOpenRoom: (String) -> Void
 
     @State private var shortcut: AranShortcut?
     /// เปิดแชทหลังแผ่นปิดแล้ว — เปิดหน้าใหม่ระหว่างที่แผ่นยังปิดไม่เสร็จจะถูก iOS ทิ้ง
     @State private var roomToOpen: String?
+    @State private var opening: AranShortcut?
+    @State private var link: AranWebLink?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4), spacing: 16) {
             ForEach(AranShortcut.allCases) { item in
-                AranShortcutTile(shortcut: item) { shortcut = item }
+                AranShortcutTile(shortcut: item, isBusy: opening == item) { select(item) }
             }
         }
         .padding(12)
+        .fullScreenCover(item: $link) { AranSafariView(url: $0.url).ignoresSafeArea() }
         .sheet(item: $shortcut) {
             if let roomToOpen { onOpenRoom(roomToOpen) }
             roomToOpen = nil
@@ -95,22 +165,30 @@ struct AranShortcutRow: View {
             AranShortcutSheet(shortcut: item, onOpenRoom: { roomToOpen = $0 })
         }
     }
+
+    private func select(_ item: AranShortcut) {
+        guard opening == nil else { return }
+        guard let path = item.path else {
+            shortcut = item
+            return
+        }
+        opening = item
+        Task {
+            link = await AranWebLogin.link(path: path)
+            opening = nil
+        }
+    }
 }
 
 private struct AranShortcutTile: View {
     let shortcut: AranShortcut
+    let isBusy: Bool
     let action: () -> Void
-
-    private var isProminent: Bool { shortcut == .attendance }
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: shortcut.icon).font(.title2)
-                    .foregroundStyle(isProminent ? .compound.iconOnSolidPrimary : .compound.iconAccentPrimary)
-                    .frame(width: 56, height: 56)
-                    .background(Color.compound.bgAccentRest.opacity(isProminent ? 1 : 0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .accessibilityHidden(true)
+            VStack(spacing: 8) {
+                AranIconTile(icon: shortcut.icon, size: 56, isBusy: isBusy)
                 Text(shortcut.title).font(.compound.bodySM).foregroundStyle(.compound.textPrimary)
                     .multilineTextAlignment(.center)
             }
@@ -143,6 +221,8 @@ struct AranShortcutSheet: View {
     var onAsk: ((String) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
+    @State private var link: AranWebLink?
+    @State private var isOpening = false
 
     var body: some View {
         NavigationStack {
@@ -160,11 +240,18 @@ struct AranShortcutSheet: View {
         AranMenuList {
             // ในแชทกับบอทพิมพ์ถามได้อยู่แล้ว จึงไม่มี "ถาม AI" ซ้ำ
             ForEach(AranShortcut.allCases.filter { $0 != .ask }) { item in
-                NavigationLink { destination(item) } label: {
-                    AranMenuRow(title: item.title, icon: item.icon)
+                if let path = item.path {
+                    Button { openWeb(path) } label: { AranMenuRow(title: item.title, detail: item.detail, icon: item.icon) }
+                } else {
+                    NavigationLink { destination(item) } label: {
+                        AranMenuRow(title: item.title, icon: item.icon)
+                    }
                 }
             }
+            if isOpening { AranStatusRow(text: "กำลังเปิดเว็บ…", isBusy: true) }
         }
+        .disabled(isOpening)
+        .fullScreenCover(item: $link) { AranSafariView(url: $0.url).ignoresSafeArea() }
         .navigationTitle("เมนูลัด")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -176,6 +263,16 @@ struct AranShortcutSheet: View {
         case .ask: AranAskView(onAsk: onAsk, onOpenRoom: openRoom, close: { dismiss() })
         case .web: AranWebMenuView()
         case .tools: AranToolsView(canOpenRoom: onOpenRoom != nil, onOpenRoom: openRoom)
+        case .documents: AranDocumentsMenuView()
+        case .pos, .analytics, .content: EmptyView() // เปิดหน้าเว็บตรง (path)
+        }
+    }
+
+    private func openWeb(_ path: String) {
+        isOpening = true
+        Task {
+            link = await AranWebLogin.link(path: path)
+            isOpening = false
         }
     }
 
@@ -202,17 +299,13 @@ private struct AranMenuList<Content: View>: View {
 private struct AranMenuRow: View {
     let title: String
     var detail: String?
-    let icon: String
+    let icon: AranIcon
 
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).font(.body)
-                .foregroundStyle(isEnabled ? .compound.iconAccentPrimary : .compound.iconDisabled)
-                .frame(width: 40, height: 40)
-                .background(Color.compound.bgAccentRest.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .accessibilityHidden(true)
+            AranIconTile(icon: icon, size: 40).opacity(isEnabled ? 1 : 0.5)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.compound.bodyLGSemibold)
                     .foregroundStyle(isEnabled ? .compound.textPrimary : .compound.textDisabled)
@@ -315,32 +408,51 @@ private struct AranAskView: View {
 
 // MARK: - เว็บ DRCOMP
 
-/// งานที่ยังต้องทำบนเว็บ — เปิดในแอป (ล็อกอินให้อัตโนมัติผ่าน AranWebLogin)
+/// เอกสารขาย: หน้าเดียวกันบนเว็บ เลือกชนิดเอกสารด้วย ?type=
+private struct AranDocumentsMenuView: View {
+    var body: some View {
+        AranWebPagesView(title: AranShortcut.documents.title, pages: [
+            .init(title: "ใบเสนอราคา", detail: "ทำใบเสนอราคาและดูที่ส่งไปแล้ว", icon: .documents, path: "/documents?type=quotation"),
+            .init(title: "ใบส่งของ", detail: "ออกใบส่งของและดูรายการเดิม", icon: .delivery, path: "/documents?type=delivery"),
+            .init(title: "ใบเสร็จ", detail: "ออกใบเสร็จและดูรายการเดิม", icon: .receipt, path: "/documents?type=receipt")
+        ])
+    }
+}
+
+/// งานที่ยังต้องทำบนเว็บ
 private struct AranWebMenuView: View {
-    private struct Page: Identifiable {
-        let title: String, detail: String, icon: String, path: String
+    var body: some View {
+        AranWebPagesView(title: AranShortcut.web.title, pages: [
+        .init(title: "ลางาน", detail: "ยื่นใบลาและดูผลอนุมัติ", icon: .leave, path: "/leave/my-requests"),
+        .init(title: "ค่าคอมและยอดขาย", detail: "บันทึกงานขาย งานช่าง และดูยอดของตัวเอง", icon: .commission, path: "/commission-report"),
+        .init(title: "เบิกค่าใช้จ่าย", detail: "บันทึกค่าใช้จ่ายและติดตามผล", icon: .expenses, path: "/expenses"),
+        .init(title: "ขอทำ OT", detail: "ส่งคำขอทำงานล่วงเวลา", icon: .overtime, path: "/employee-app/ot-requests"),
+        .init(title: "เมนูทั้งหมด", detail: "เปิดหน้ารวมงานของเว็บ DRCOMP", icon: .web, path: "/hub")
+        ])
+    }
+}
+
+/// รายการหน้าเว็บ DRCOMP — เปิดในแอป (ล็อกอินให้อัตโนมัติผ่าน AranWebLogin)
+private struct AranWebPagesView: View {
+    struct Page: Identifiable {
+        let title: String, detail: String, icon: AranIcon, path: String
         var id: String { path }
     }
 
-    private static let pages: [Page] = [
-        .init(title: "ลางาน", detail: "ยื่นใบลาและดูผลอนุมัติ", icon: "calendar", path: "/leave/my-requests"),
-        .init(title: "ค่าคอมและยอดขาย", detail: "บันทึกงานขาย งานช่าง และดูยอดของตัวเอง", icon: "banknote.fill", path: "/commission-report"),
-        .init(title: "เบิกค่าใช้จ่าย", detail: "บันทึกค่าใช้จ่ายและติดตามผล", icon: "doc.text.fill", path: "/expenses"),
-        .init(title: "ขอทำ OT", detail: "ส่งคำขอทำงานล่วงเวลา", icon: "moon.fill", path: "/employee-app/ot-requests"),
-        .init(title: "เมนูทั้งหมด", detail: "เปิดหน้ารวมงานของเว็บ DRCOMP", icon: "square.grid.2x2.fill", path: "/hub")
-    ]
+    let title: String
+    let pages: [Page]
 
     @State private var link: AranWebLink?
     @State private var isOpening = false
 
     var body: some View {
         AranMenuList {
-            ForEach(Self.pages) { item in
+            ForEach(pages) { item in
                 Button { open(item.path) } label: { AranMenuRow(title: item.title, detail: item.detail, icon: item.icon) }
             }
             if isOpening { AranStatusRow(text: "กำลังเปิดเว็บ…", isBusy: true) }
         }
-        .navigationTitle("เว็บ DRCOMP")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .disabled(isOpening)
         .fullScreenCover(item: $link) { AranSafariView(url: $0.url).ignoresSafeArea() }
@@ -392,13 +504,13 @@ private struct AranToolsView: View {
     var body: some View {
         AranMenuList {
             Button { isShowingCamera = true } label: {
-                AranMenuRow(title: "อ่านฉลากสินค้า", detail: "ถ่ายรูปฉลาก แล้วได้ยี่ห้อ รุ่น ซีเรียล และประกัน", icon: "text.viewfinder")
+                AranMenuRow(title: "อ่านฉลากสินค้า", detail: "ถ่ายรูปฉลาก แล้วได้ยี่ห้อ รุ่น ซีเรียล และประกัน", icon: .label)
             }
             Button { scan() } label: {
-                AranMenuRow(title: "ค้นหาอุปกรณ์ใน Wi-Fi", detail: "ดูว่ามีกล้อง เครื่องบันทึก หรือเครื่องพิมพ์ต่ออยู่ที่ไหนบ้าง", icon: "wifi")
+                AranMenuRow(title: "ค้นหาอุปกรณ์ใน Wi-Fi", detail: "ดูว่ามีกล้อง เครื่องบันทึก หรือเครื่องพิมพ์ต่ออยู่ที่ไหนบ้าง", icon: .wifi)
             }
             Button { Task { repairURL = await AranWebLogin.link(path: "/repair") } } label: {
-                AranMenuRow(title: "ใบงานซ่อม", detail: "เปิดงานซ่อมบนเว็บ DRCOMP", icon: "list.clipboard.fill")
+                AranMenuRow(title: "ใบงานซ่อม", detail: "เปิดงานซ่อมบนเว็บ DRCOMP", icon: .repair)
             }
             if let status { AranStatusRow(text: status, isBusy: isBusy) }
             if let resultRoomID, canOpenRoom {
@@ -724,6 +836,6 @@ struct AranAttendanceView: View {
 struct AranShortcuts_Previews: PreviewProvider {
     static var previews: some View {
         AranShortcutRow { _ in }.previewDisplayName("หน้าแรก")
-        ForEach(AranShortcut.allCases.filter { $0 != .attendance }) { AranShortcutSheet(shortcut: $0).previewDisplayName($0.title) }
+        ForEach(AranShortcut.allCases.filter { $0 != .attendance && $0.path == nil }) { AranShortcutSheet(shortcut: $0).previewDisplayName($0.title) }
     }
 }
