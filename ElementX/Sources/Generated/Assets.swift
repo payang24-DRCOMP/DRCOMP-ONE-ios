@@ -42,6 +42,7 @@ internal enum Asset {
     internal static let aranLeave = ImageAsset(name: "images/aran-leave")
     internal static let aranOvertime = ImageAsset(name: "images/aran-overtime")
     internal static let aranPos = ImageAsset(name: "images/aran-pos")
+    internal static let aranProducts = ImageAsset(name: "images/aran-products")
     internal static let aranReceipt = ImageAsset(name: "images/aran-receipt")
     internal static let aranRepair = ImageAsset(name: "images/aran-repair")
     internal static let aranTools = ImageAsset(name: "images/aran-tools")
