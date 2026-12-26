@@ -1,10 +1,10 @@
 //
 // DRCOMP ONE — เมนูลัด จัดตามงานของพนักงาน ใช้คำที่ไม่ต้องรู้ศัพท์ช่าง
-//   หน้าแรก       : ไอคอน 8 อัน สองแถว · ขายสินค้า / Staff Analytics / คอนเทนต์ เปิดหน้าเว็บ DRCOMP ตรง (เมนูเพิ่มให้ใส่ในกลุ่ม ไม่เพิ่มไอคอน)
+//   หน้าแรก       : ไอคอน 8 อัน สองแถว · ขายสินค้า / Staff Analytics / บันทึกค่าคอม เปิดหน้าเว็บ DRCOMP ตรง (เมนูเพิ่มให้ใส่ในกลุ่ม ไม่เพิ่มไอคอน)
 //   แชท DRCOMP AI : ปุ่ม "เมนูลัด" เหนือช่องพิมพ์ เปิดกลุ่มเดียวกัน
 //   ลงชื่องาน / งานช่าง : ยิง API ตรง (AranFieldTools.swift) ไม่ผ่านการพิมพ์คำสั่งในแชท
 //   ถาม AI         : ส่งเป็นคำถามภาษาคน ไม่ใช้คำสั่ง ! จากเมนูของเซิร์ฟเวอร์ เพราะบางคำสั่ง (เช่น !สูตร) บอทไม่รับ
-//   เว็บ DRCOMP   : เส้นทางเดียวกับหน้า /hub ของ DRCOMP Store
+//   รวม DRCOMP    : เส้นทางเดียวกับหน้า /hub ของ DRCOMP Store
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 //
@@ -90,7 +90,7 @@ private struct AranIconTile: View {
 
 /// เมนูหน้าแรก เรียงตามนี้ (products เป็นแถบค้นหาใต้ไอคอน)
 enum AranShortcut: String, Identifiable, CaseIterable {
-    case attendance, ask, products, pos, tools, analytics, content, documents, web
+    case attendance, ask, products, pos, tools, analytics, commission, documents, web
 
     var id: String { rawValue }
 
@@ -102,9 +102,9 @@ enum AranShortcut: String, Identifiable, CaseIterable {
         case .pos: "ขายสินค้า"
         case .tools: "งานช่าง"
         case .analytics: "Staff Analytics"
-        case .content: "คอนเทนต์"
+        case .commission: "บันทึกค่าคอม"
         case .documents: "เอกสารขาย"
-        case .web: "เว็บ DRCOMP"
+        case .web: "รวม DRCOMP"
         }
     }
 
@@ -113,7 +113,7 @@ enum AranShortcut: String, Identifiable, CaseIterable {
         case .products: "ดูราคาและจำนวนที่เหลือ"
         case .pos: "ระบบ POS ขายหน้าร้าน"
         case .analytics: "ผลงานทีมและปฏิทินงาน"
-        case .content: "คอนเทนต์ออนไลน์ที่รออนุมัติและลงแล้ว"
+        case .commission: "บันทึกงานขาย งานช่าง และดูยอดของตัวเอง"
         default: nil
         }
     }
@@ -126,7 +126,7 @@ enum AranShortcut: String, Identifiable, CaseIterable {
         case .pos: .pos
         case .tools: .tools
         case .analytics: .analytics
-        case .content: .content
+        case .commission: .commission
         case .documents: .documents
         case .web: .web
         }
@@ -137,7 +137,7 @@ enum AranShortcut: String, Identifiable, CaseIterable {
         switch self {
         case .pos: "/pos"
         case .analytics: "/staff-analytics"
-        case .content: "/growth"
+        case .commission: "/commission-report"
         default: nil
         }
     }
@@ -282,7 +282,7 @@ struct AranShortcutSheet: View {
         case .tools: AranToolsView(canOpenRoom: onOpenRoom != nil, onOpenRoom: openRoom)
         case .products: AranProductSearchView()
         case .documents: AranDocumentsMenuView()
-        case .pos, .analytics, .content: EmptyView() // เปิดหน้าเว็บตรง (path)
+        case .pos, .analytics, .commission: EmptyView() // เปิดหน้าเว็บตรง (path)
         }
     }
 
@@ -602,7 +602,7 @@ private struct AranWebMenuView: View {
     var body: some View {
         AranWebPagesView(title: AranShortcut.web.title, pages: [
         .init(title: "ลางาน", detail: "ยื่นใบลาและดูผลอนุมัติ", icon: .leave, path: "/leave/my-requests"),
-        .init(title: "ค่าคอมและยอดขาย", detail: "บันทึกงานขาย งานช่าง และดูยอดของตัวเอง", icon: .commission, path: "/commission-report"),
+        .init(title: "คอนเทนต์", detail: "คอนเทนต์ออนไลน์ที่รออนุมัติและลงแล้ว", icon: .content, path: "/growth"),
         .init(title: "เบิกค่าใช้จ่าย", detail: "บันทึกค่าใช้จ่ายและติดตามผล", icon: .expenses, path: "/expenses"),
         .init(title: "ขอทำ OT", detail: "ส่งคำขอทำงานล่วงเวลา", icon: .overtime, path: "/employee-app/ot-requests"),
         .init(title: "เมนูทั้งหมด", detail: "เปิดหน้ารวมงานของเว็บ DRCOMP", icon: .web, path: "/hub")
