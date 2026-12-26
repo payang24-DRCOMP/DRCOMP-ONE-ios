@@ -656,34 +656,60 @@ private struct AranWebPagesView: View {
 struct AranProfile {
     struct Row: Identifiable {
         let label: String, value: String
+        var isPersonal = false
+        /// 0...1 = มีแถบความคืบหน้า
+        var progress: Double?
         var id: String { label }
     }
 
+    struct Grade { let letter: String, label: String, month: String, summary: String, detail: String }
+
     let name: String, position: String
     let avatar: URL?
-    let rows: [Row], leave: [Row]
-    let month: String?
+    let rows: [Row], leave: [Row], stats: [Row], kpi: [Row]
+    let kpiMonth: String
+    let grade: Grade?
     let qr: String
 
     init?(_ json: [String: Any]) {
         guard let name = json["name"] as? String, let qr = json["qr"] as? String else { return nil }
+        func items(_ value: Any?, _ transform: ([String: Any]) -> Row?) -> [Row] { (value as? [[String: Any]] ?? []).compactMap(transform) }
+        func pair(_ row: [String: Any]) -> Row? {
+            guard let label = row["label"] as? String, let value = row["value"] as? String else { return nil }
+            return Row(label: label, value: value, isPersonal: row["group"] as? String == "personal")
+        }
         self.name = name
         self.qr = qr
         position = json["position"] as? String ?? ""
         avatar = (json["avatar"] as? String).flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
-        rows = (json["rows"] as? [[String: Any]] ?? []).compactMap { row in
-            guard let label = row["label"] as? String, let value = row["value"] as? String else { return nil }
-            return Row(label: label, value: value)
+        rows = items(json["rows"], pair)
+        stats = items(json["stats"], pair)
+        leave = items(json["leave"]) { row in
+            guard let label = row["name"] as? String, let remaining = row["remaining"] as? Double, let total = row["total"] as? Double, total > 0 else { return nil }
+            return Row(label: label, value: "เหลือ \(AranProduct.number(remaining)) จาก \(AranProduct.number(total)) วัน", progress: min(max(remaining / total, 0), 1))
         }
-        leave = (json["leave"] as? [[String: Any]] ?? []).compactMap { row in
-            guard let label = row["name"] as? String, let remaining = row["remaining"] as? Double, let total = row["total"] as? Double else { return nil }
-            return Row(label: label, value: "เหลือ \(AranProduct.number(remaining)) จาก \(AranProduct.number(total)) วัน")
+        let kpi = json["kpi"] as? [String: Any]
+        kpiMonth = kpi?["month"] as? String ?? ""
+        self.kpi = items(kpi?["items"]) { row in
+            guard let label = row["label"] as? String, let value = row["value"] as? String, let target = row["target"] as? String, let percent = row["pct"] as? Double else { return nil }
+            return Row(label: label, value: "\(value) / \(target)", progress: min(max(percent / 100, 0), 1))
         }
-        month = (json["month"] as? [String: Any]).flatMap { month in
-            guard let days = month["days"] as? Int else { return nil }
-            let late = month["late"] as? Int ?? 0
-            return "มาทำงาน \(days) วัน" + (late > 0 ? " · สาย \(late) วัน" : "")
+        grade = (json["ai"] as? [String: Any]).flatMap { ai in
+            guard let letter = ai["grade"] as? String else { return nil }
+            func text(_ key: String) -> String { ai[key] as? String ?? "" }
+            return Grade(letter: letter, label: text("label"), month: text("month"), summary: text("summary"), detail: text("detail"))
         }
+    }
+}
+
+struct AranInsight {
+    let summary: String, good: [String], next: [String]
+
+    init?(_ json: [String: Any]) {
+        guard let summary = json["summary"] as? String, !summary.isEmpty else { return nil }
+        self.summary = summary
+        good = json["good"] as? [String] ?? []
+        next = json["next"] as? [String] ?? []
     }
 }
 
@@ -751,54 +777,209 @@ private struct AranProfileView: View {
 struct AranProfileContent: View {
     let profile: AranProfile
 
+    @State private var isShowingQR = false
+    @State private var isShowingDetail = false
+    @State private var insight: AranInsight?
+    @State private var isAnalysing = false
+    @State private var insightError: String?
+
+    init(profile: AranProfile, insight: AranInsight? = nil) {
+        self.profile = profile
+        _insight = State(initialValue: insight)
+    }
+
     var body: some View {
         VStack(spacing: 16) {
-            AsyncImage(url: profile.avatar) { $0.resizable().scaledToFill() } placeholder: {
-                ZStack {
-                    AranIcon.profile.color
-                    Text(profile.name.prefix(1)).font(.system(size: 36, weight: .semibold)).foregroundStyle(.white)
-                }
-            }
-            .frame(width: 88, height: 88)
-            .clipShape(Circle())
-            .accessibilityHidden(true)
-            VStack(spacing: 4) {
-                Text(profile.name).font(.compound.headingMDBold).foregroundStyle(.compound.textPrimary)
-                Text(profile.position).font(.compound.bodyMD).foregroundStyle(.compound.textSecondary)
-            }
-            .multilineTextAlignment(.center)
-            VStack(spacing: 8) {
-                if let image = Self.qrImage(profile.qr) {
-                    Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(width: 184, height: 184)
-                        .padding(12)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .accessibilityLabel("QR ลงเวลาของฉัน")
-                }
-                Text("QR ลงเวลา ให้เครื่องของร้านสแกนที่หน้าลงเวลา").font(.compound.bodySM).foregroundStyle(.compound.textSecondary)
-            }
-            card(title: nil, rows: profile.rows)
-            card(title: "เดือนนี้", rows: profile.month.map { [.init(label: "การเข้างาน", value: $0)] } ?? [])
+            header
+            qrCard
+            performance
             card(title: "วันลาคงเหลือ", rows: profile.leave)
+            card(title: "การทำงาน", rows: profile.rows.filter { !$0.isPersonal })
+            card(title: "ข้อมูลส่วนตัว", rows: profile.rows.filter(\.isPersonal))
         }
         .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder
-    private func card(title: String?, rows: [AranProfile.Row]) -> some View {
-        if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                if let title { Text(title).font(.compound.bodySMSemibold).foregroundStyle(.compound.textSecondary).accessibilityAddTraits(.isHeader) }
-                ForEach(rows) { row in
-                    HStack(alignment: .top, spacing: 16) {
-                        Text(row.label).font(.compound.bodyMD).foregroundStyle(.compound.textSecondary)
-                        Spacer(minLength: 0)
-                        Text(row.value).font(.compound.bodyMD).foregroundStyle(.compound.textPrimary).multilineTextAlignment(.trailing).textSelection(.enabled)
+    private var header: some View {
+        VStack(spacing: 20) {
+            HStack(spacing: 16) {
+                AsyncImage(url: profile.avatar) { $0.resizable().scaledToFill() } placeholder: {
+                    ZStack {
+                        Color.white
+                        Text(profile.name.prefix(1)).font(.system(size: 32, weight: .semibold)).foregroundStyle(AranIcon.profile.color)
                     }
-                    .accessibilityElement(children: .combine)
+                }
+                .frame(width: 80, height: 80)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(.white, lineWidth: 3))
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(profile.name).font(.compound.headingMDBold)
+                    Text(profile.position).font(.compound.bodyMD).opacity(0.85)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !profile.stats.isEmpty {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(profile.stats) { stat in
+                        VStack(spacing: 2) {
+                            Text(stat.value).font(.compound.bodyLGSemibold)
+                            Text(stat.label).font(.compound.bodySM).opacity(0.85)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(.vertical, 12)
+                .background(.black.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(20)
+        .background(AranIcon.profile.color, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private var qrCard: some View {
+        VStack(spacing: 16) {
+            Button { isShowingQR.toggle() } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "qrcode").font(.system(size: 24)).foregroundStyle(AranIcon.profile.color).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("QR ลงเวลา").font(.compound.bodyLGSemibold).foregroundStyle(.compound.textPrimary)
+                        Text("ให้เครื่องของร้านสแกนที่หน้าลงเวลา").font(.compound.bodySM).foregroundStyle(.compound.textSecondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: isShowingQR ? "chevron.up" : "chevron.down").foregroundStyle(.compound.iconSecondary).accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(isShowingQR ? "ซ่อน QR" : "แสดง QR")
+            if isShowingQR, let image = Self.qrImage(profile.qr) {
+                Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(width: 208, height: 208)
+                    .padding(12)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityLabel("QR ลงเวลาของฉัน")
+            }
+        }
+        .aranCard()
+    }
+
+    private var performance: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            heading(profile.kpiMonth.isEmpty ? "ผลงานของฉัน" : "ผลงาน \(profile.kpiMonth)")
+            ForEach(profile.kpi) { row($0) }
+            if let insight {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(insight.summary).font(.compound.bodyMD).foregroundStyle(.compound.textPrimary)
+                    bullets("ทำได้ดี", icon: "checkmark.circle.fill", color: .compound.iconSuccessPrimary, insight.good)
+                    bullets("ลองทำต่อ", icon: "arrow.right.circle.fill", color: AranIcon.profile.color, insight.next)
+                    Text("AI วิเคราะห์จากข้อมูลในระบบ อาจคลาดเคลื่อนได้").font(.compound.bodySM).foregroundStyle(.compound.textSecondary)
+                }
+                .textSelection(.enabled)
+            } else {
+                if let insightError { Text(insightError).font(.compound.bodySM).foregroundStyle(.compound.textCriticalPrimary) }
+                Button { analyse() } label: {
+                    HStack(spacing: 8) {
+                        if isAnalysing { ProgressView() }
+                        Text(isAnalysing ? "AI กำลังวิเคราะห์…" : "ให้ AI วิเคราะห์เดือนนี้")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.compound(.secondary))
+                .disabled(isAnalysing)
+            }
+            if let grade = profile.grade {
+                Divider()
+                gradeView(grade)
+            }
+        }
+        .aranCard()
+    }
+
+    private func gradeView(_ grade: AranProfile.Grade) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Text(grade.letter).font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(Self.gradeColor(grade.letter), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(grade.label).font(.compound.bodyLGSemibold).foregroundStyle(.compound.textPrimary)
+                    Text("ผลประเมิน AI ล่าสุด · \(grade.month)").font(.compound.bodySM).foregroundStyle(.compound.textSecondary)
                 }
             }
-            .padding(16)
-            .background(Color.compound.bgSubtleSecondary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .accessibilityElement(children: .combine)
+            if !grade.summary.isEmpty { Text(grade.summary).font(.compound.bodyMD).foregroundStyle(.compound.textPrimary) }
+            if !grade.detail.isEmpty {
+                if isShowingDetail { Text(grade.detail).font(.compound.bodyMD).foregroundStyle(.compound.textPrimary).textSelection(.enabled) }
+                Button(isShowingDetail ? "ย่อ" : "อ่านรายละเอียด") { isShowingDetail.toggle() }.font(.compound.bodyMD).frame(minHeight: 44)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func bullets(_ title: String, icon: String, color: Color, _ items: [String]) -> some View {
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).font(.compound.bodySMSemibold).foregroundStyle(.compound.textSecondary)
+                ForEach(items, id: \.self) { item in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: icon).foregroundStyle(color).accessibilityHidden(true)
+                        Text(item).font(.compound.bodyMD).foregroundStyle(.compound.textPrimary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title).font(.compound.bodyLGSemibold).foregroundStyle(.compound.textPrimary).accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private func card(title: String, rows: [AranProfile.Row]) -> some View {
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                heading(title)
+                ForEach(rows) { row($0) }
+            }
+            .aranCard()
+        }
+    }
+
+    private func row(_ row: AranProfile.Row) -> some View {
+        VStack(spacing: 8) {
+            HStack(alignment: .top, spacing: 16) {
+                Text(row.label).font(.compound.bodyMD).foregroundStyle(.compound.textSecondary)
+                Spacer(minLength: 0)
+                Text(row.value).font(.compound.bodyMD).monospacedDigit().foregroundStyle(.compound.textPrimary).multilineTextAlignment(.trailing).textSelection(.enabled)
+            }
+            if let progress = row.progress { ProgressView(value: progress).tint(AranIcon.profile.color).accessibilityHidden(true) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func analyse() {
+        isAnalysing = true
+        insightError = nil
+        Task {
+            do {
+                let json = try await AranFieldAPI.post("profile-ai", body: Data("{}".utf8), type: "application/json", timeout: 75)
+                insight = AranInsight(json)
+                if insight == nil { insightError = "อ่านผลวิเคราะห์ไม่ได้" }
+            } catch {
+                insightError = "วิเคราะห์ไม่สำเร็จ: \(error.localizedDescription)"
+            }
+            isAnalysing = false
+        }
+    }
+
+    private static func gradeColor(_ letter: String) -> Color {
+        switch letter {
+        case "A": Color(red: 0.08, green: 0.5, blue: 0.24)
+        case "B": AranIcon.profile.color
+        case "C": Color(red: 0.71, green: 0.33, blue: 0.04)
+        default: Color(red: 0.73, green: 0.11, blue: 0.11)
         }
     }
 
@@ -807,6 +988,14 @@ struct AranProfileContent: View {
         guard let output = filter?.outputImage?.transformed(by: .init(scaleX: 8, y: 8)),
               let image = CIContext().createCGImage(output, from: output.extent) else { return nil }
         return UIImage(cgImage: image)
+    }
+}
+
+private extension View {
+    func aranCard() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Color.compound.bgSubtleSecondary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
